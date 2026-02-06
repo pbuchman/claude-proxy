@@ -105,13 +105,26 @@ async function start() {
 
 function shutdown() {
   logger.info('Shutting down server...');
-  fastify.close().then(() => {
-    logger.info('Server closed');
-    process.exit(0);
-  });
+  fastify.close().then(
+    () => {
+      logger.info('Server closed');
+      process.exit(0);
+    },
+    (err) => {
+      logger.error({ error: err }, 'Error during shutdown, forcing exit');
+      process.exit(1);
+    }
+  );
+
+  // Force exit after 2 seconds if graceful shutdown fails
+  setTimeout(() => {
+    logger.warn('Forcing shutdown after timeout');
+    process.exit(1);
+  }, 2000);
 }
 
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
+process.on('SIGHUP', shutdown); // Handle tsx watch restarts
 
 start();
