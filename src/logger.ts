@@ -9,6 +9,8 @@ export interface RequestLog {
   backend: 'anthropic' | 'zai';
   input_tokens: number;
   output_tokens: number;
+  cache_creation_input_tokens: number;
+  cache_read_input_tokens: number;
   latency_ms: number;
   status: 'success' | 'error';
   error?: string;

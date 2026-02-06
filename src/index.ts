@@ -47,6 +47,8 @@ fastify.post('/v1/messages', async (request, reply) => {
       backend: backend.name,
       input_tokens: usage.input_tokens,
       output_tokens: usage.output_tokens,
+      cache_creation_input_tokens: usage.cache_creation_input_tokens,
+      cache_read_input_tokens: usage.cache_read_input_tokens,
       latency_ms: latency,
       status: 'success',
     });
@@ -59,6 +61,8 @@ fastify.post('/v1/messages', async (request, reply) => {
       backend: backend.name,
       input_tokens: 0,
       output_tokens: 0,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
       latency_ms: latency,
       status: 'error',
       error: error.message || 'Unknown error',

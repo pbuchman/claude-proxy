@@ -68,4 +68,39 @@ export function registerUiRoutes(fastify: FastifyInstance) {
       },
     };
   });
+
+  fastify.get('/api/stats/last-24h', async (request, reply) => {
+    const logs = readLogs();
+    const now = new Date();
+    const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let cacheCreationTokens = 0;
+    let cacheReadTokens = 0;
+
+    for (const log of logs) {
+      const logDate = new Date(log.ts);
+      if (logDate >= twentyFourHoursAgo) {
+        inputTokens += log.input_tokens;
+        outputTokens += log.output_tokens;
+        cacheCreationTokens += log.cache_creation_input_tokens || 0;
+        cacheReadTokens += log.cache_read_input_tokens || 0;
+      }
+    }
+
+    const totalTokens = inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens;
+
+    return {
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
+      cache_creation_tokens: cacheCreationTokens,
+      cache_read_tokens: cacheReadTokens,
+      total_tokens: totalTokens,
+      input_percentage: totalTokens > 0 ? (inputTokens / totalTokens) * 100 : 0,
+      output_percentage: totalTokens > 0 ? (outputTokens / totalTokens) * 100 : 0,
+      cache_creation_percentage: totalTokens > 0 ? (cacheCreationTokens / totalTokens) * 100 : 0,
+      cache_read_percentage: totalTokens > 0 ? (cacheReadTokens / totalTokens) * 100 : 0,
+    };
+  });
 }

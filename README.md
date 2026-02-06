@@ -1,10 +1,12 @@
 # Claude API Proxy
 
-An intelligent API proxy that routes Claude requests to different backends based on model selection, with comprehensive usage tracking and analytics.
+An intelligent API proxy that routes Claude requests to different backends based on model selection, with comprehensive
+usage tracking and analytics.
 
 ## Features
 
-- **Smart Routing**: Automatically routes Sonnet models to Z.ai (cost optimization) and Opus/Haiku to Anthropic (full features)
+- **Smart Routing**: Automatically routes Sonnet models to Z.ai (cost optimization) and Opus/Haiku to Anthropic (full
+  features)
 - **Transparent Operation**: Works seamlessly with Claude Code - just set `ANTHROPIC_BASE_URL`
 - **Real-time Streaming**: SSE streaming with zero latency overhead
 - **Token Tracking**: Automatic extraction and logging of token usage
@@ -46,15 +48,16 @@ An intelligent API proxy that routes Claude requests to different backends based
 
 ```typescript
 if (model.toLowerCase().includes('sonnet')) {
-  // Route to Z.ai with ZAI_API_KEY
+    // Route to Z.ai with ZAI_API_KEY
 } else {
-  // Route to Anthropic with original x-api-key
+    // Route to Anthropic with original x-api-key
 }
 ```
 
 ### Streaming + Token Extraction
 
 The proxy implements a dual-purpose pattern:
+
 1. Forward SSE chunks to client immediately (no buffering)
 2. Parse chunks in parallel to extract token usage from `message_delta` events
 3. Log complete metrics after stream ends
@@ -102,24 +105,24 @@ WEEK_START_HOUR=22
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `pnpm dev` | Start with hot reload |
-| `pnpm build` | Build TypeScript |
-| `pnpm start` | Run production build |
-| `pnpm stats` | View CLI statistics |
+| Command      | Description           |
+|--------------|-----------------------|
+| `pnpm dev`   | Start with hot reload |
+| `pnpm build` | Build TypeScript      |
+| `pnpm start` | Run production build  |
+| `pnpm stats` | View CLI statistics   |
 
 ## API Endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/v1/messages` | Claude API proxy endpoint |
-| GET | `/health` | Health check |
-| GET | `/ui` | Analytics dashboard |
-| GET | `/api/stats/summary` | Current day/week totals |
-| GET | `/api/stats/daily?days=14` | Daily breakdown |
-| GET | `/api/stats/weekly?weeks=8` | Weekly breakdown |
-| GET | `/api/stats/backend-distribution` | Token % by backend |
+| Method | Path                              | Description               |
+|--------|-----------------------------------|---------------------------|
+| POST   | `/v1/messages`                    | Claude API proxy endpoint |
+| GET    | `/health`                         | Health check              |
+| GET    | `/ui`                             | Analytics dashboard       |
+| GET    | `/api/stats/summary`              | Current day/week totals   |
+| GET    | `/api/stats/daily?days=14`        | Daily breakdown           |
+| GET    | `/api/stats/weekly?weeks=8`       | Weekly breakdown          |
+| GET    | `/api/stats/backend-distribution` | Token % by backend        |
 
 ## Dashboard
 
@@ -135,9 +138,11 @@ Access at: `http://localhost:3001/ui`
 
 ## Week Boundary Logic
 
-Week starts Thursday 22:00 by default. The algorithm finds the most recent Thursday 22:00 that occurred before or at the given timestamp.
+Week starts Thursday 22:00 by default. The algorithm finds the most recent Thursday 22:00 that occurred before or at the
+given timestamp.
 
 Configure via:
+
 - `WEEK_START_DAY`: 0-6 (Sunday=0, Thursday=4)
 - `WEEK_START_HOUR`: 0-23
 
@@ -146,6 +151,7 @@ Configure via:
 ### Manual Testing with curl
 
 Test Sonnet routing (should use Z.ai):
+
 ```bash
 curl -X POST http://localhost:3001/v1/messages \
   -H "x-api-key: sk-ant-xxx" \
@@ -154,6 +160,7 @@ curl -X POST http://localhost:3001/v1/messages \
 ```
 
 Test Opus routing (should use Anthropic):
+
 ```bash
 curl -X POST http://localhost:3001/v1/messages \
   -H "x-api-key: sk-ant-xxx" \
@@ -162,6 +169,7 @@ curl -X POST http://localhost:3001/v1/messages \
 ```
 
 Check logs:
+
 ```bash
 tail -f logs/requests.jsonl
 ```
@@ -184,16 +192,16 @@ tail -f logs/requests.jsonl
 
 ## Module Structure
 
-| Module | Purpose |
-|--------|---------|
-| `config.ts` | Environment variable loading and validation |
-| `router.ts` | Model → backend routing decision logic |
-| `logger.ts` | Structured logging (console + JSONL file) |
-| `proxy.ts` | HTTP forwarding, streaming, token extraction |
-| `index.ts` | Fastify server setup, route registration |
-| `metrics.ts` | Log aggregation, week boundary calculations |
-| `stats.ts` | CLI for viewing usage statistics |
-| `ui.ts` | Dashboard route handlers, static HTML serving |
+| Module       | Purpose                                       |
+|--------------|-----------------------------------------------|
+| `config.ts`  | Environment variable loading and validation   |
+| `router.ts`  | Model → backend routing decision logic        |
+| `logger.ts`  | Structured logging (console + JSONL file)     |
+| `proxy.ts`   | HTTP forwarding, streaming, token extraction  |
+| `index.ts`   | Fastify server setup, route registration      |
+| `metrics.ts` | Log aggregation, week boundary calculations   |
+| `stats.ts`   | CLI for viewing usage statistics              |
+| `ui.ts`      | Dashboard route handlers, static HTML serving |
 
 ## Error Handling
 

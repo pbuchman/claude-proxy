@@ -5,6 +5,8 @@ import { logger } from './logger.js';
 export interface TokenUsage {
   input_tokens: number;
   output_tokens: number;
+  cache_creation_input_tokens: number;
+  cache_read_input_tokens: number;
 }
 
 interface ProxyOptions {
@@ -80,7 +82,12 @@ export async function proxyRequest(
     reply.header('cache-control', 'no-cache');
     reply.header('connection', 'keep-alive');
 
-    const usage: TokenUsage = { input_tokens: 0, output_tokens: 0 };
+    const usage: TokenUsage = {
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+    };
     let buffer = '';
 
     if (!upstreamResponse.body) {
@@ -114,6 +121,8 @@ export async function proxyRequest(
 
               if (data.type === 'message_start') {
                 usage.input_tokens = data.message?.usage?.input_tokens || 0;
+                usage.cache_creation_input_tokens = data.message?.usage?.cache_creation_input_tokens || 0;
+                usage.cache_read_input_tokens = data.message?.usage?.cache_read_input_tokens || 0;
               } else if (data.type === 'message_delta') {
                 usage.output_tokens = data.usage?.output_tokens || 0;
               }

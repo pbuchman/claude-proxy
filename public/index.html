@@ -125,6 +125,75 @@
       margin-bottom: 1rem;
       color: #fecaca;
     }
+
+    .breakdown-container {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .breakdown-title {
+      font-size: 1.25rem;
+      margin-bottom: 1rem;
+      color: #f1f5f9;
+    }
+
+    .breakdown-bar {
+      display: flex;
+      height: 60px;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 1rem;
+      background: #0f172a;
+    }
+
+    .breakdown-segment {
+      height: 100%;
+      transition: width 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: white;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    }
+
+    .breakdown-segment:first-child {
+      border-top-left-radius: 8px;
+      border-bottom-left-radius: 8px;
+    }
+
+    .breakdown-segment:last-child {
+      border-top-right-radius: 8px;
+      border-bottom-right-radius: 8px;
+    }
+
+    .breakdown-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+      justify-content: center;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .legend-color {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+    }
+
+    .legend-label {
+      font-size: 0.875rem;
+      color: #cbd5e1;
+    }
   </style>
 </head>
 <body>
@@ -160,6 +229,34 @@
         <div class="card-value" id="total-requests">-</div>
         <div class="card-breakdown">
           <span>All time requests</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="breakdown-container">
+      <div class="breakdown-title">Last 24 Hours Token Breakdown</div>
+      <div class="breakdown-bar" id="breakdown-bar">
+        <div class="breakdown-segment" id="input-segment"></div>
+        <div class="breakdown-segment" id="output-segment"></div>
+        <div class="breakdown-segment" id="cache-creation-segment"></div>
+        <div class="breakdown-segment" id="cache-read-segment"></div>
+      </div>
+      <div class="breakdown-legend">
+        <div class="legend-item">
+          <span class="legend-color" style="background: #3b82f6;"></span>
+          <span class="legend-label" id="input-label">Input: -</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-color" style="background: #10b981;"></span>
+          <span class="legend-label" id="output-label">Output: -</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-color" style="background: #f59e0b;"></span>
+          <span class="legend-label" id="cache-creation-label">Cache Write: -</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-color" style="background: #8b5cf6;"></span>
+          <span class="legend-label" id="cache-read-label">Cache Read: -</span>
         </div>
       </div>
     </div>
@@ -349,19 +446,63 @@
       });
     }
 
+    function updateBreakdownBar(data) {
+      const inputSeg = document.getElementById('input-segment');
+      const outputSeg = document.getElementById('output-segment');
+      const cacheCreateSeg = document.getElementById('cache-creation-segment');
+      const cacheReadSeg = document.getElementById('cache-read-segment');
+
+      const inputLabel = document.getElementById('input-label');
+      const outputLabel = document.getElementById('output-label');
+      const cacheCreateLabel = document.getElementById('cache-creation-label');
+      const cacheReadLabel = document.getElementById('cache-read-label');
+
+      // Set widths
+      inputSeg.style.width = data.input_percentage + '%';
+      inputSeg.style.background = '#3b82f6';
+      outputSeg.style.width = data.output_percentage + '%';
+      outputSeg.style.background = '#10b981';
+      cacheCreateSeg.style.width = data.cache_creation_percentage + '%';
+      cacheCreateSeg.style.background = '#f59e0b';
+      cacheReadSeg.style.width = data.cache_read_percentage + '%';
+      cacheReadSeg.style.background = '#8b5cf6';
+
+      // Set labels
+      inputLabel.textContent = `Input: ${formatNumber(data.input_tokens)} (${data.input_percentage.toFixed(1)}%)`;
+      outputLabel.textContent = `Output: ${formatNumber(data.output_tokens)} (${data.output_percentage.toFixed(1)}%)`;
+      cacheCreateLabel.textContent = `Cache Write: ${formatNumber(data.cache_creation_tokens)} (${data.cache_creation_percentage.toFixed(1)}%)`;
+      cacheReadLabel.textContent = `Cache Read: ${formatNumber(data.cache_read_tokens)} (${data.cache_read_percentage.toFixed(1)}%)`;
+
+      // Add text inside segments if wide enough
+      if (data.input_percentage > 10) {
+        inputSeg.textContent = formatNumber(data.input_tokens);
+      }
+      if (data.output_percentage > 10) {
+        outputSeg.textContent = formatNumber(data.output_tokens);
+      }
+      if (data.cache_creation_percentage > 10) {
+        cacheCreateSeg.textContent = formatNumber(data.cache_creation_tokens);
+      }
+      if (data.cache_read_percentage > 10) {
+        cacheReadSeg.textContent = formatNumber(data.cache_read_tokens);
+      }
+    }
+
     async function fetchAndUpdateCharts() {
       try {
-        const [summary, daily, weekly, distribution] = await Promise.all([
+        const [summary, daily, weekly, distribution, last24h] = await Promise.all([
           fetch('/api/stats/summary').then(r => r.json()),
           fetch('/api/stats/daily?days=14').then(r => r.json()),
           fetch('/api/stats/weekly?weeks=8').then(r => r.json()),
-          fetch('/api/stats/backend-distribution').then(r => r.json())
+          fetch('/api/stats/backend-distribution').then(r => r.json()),
+          fetch('/api/stats/last-24h').then(r => r.json())
         ]);
 
         updateSummaryCards(summary);
         updateDailyChart(daily);
         updateWeeklyChart(weekly);
         updateDistributionChart(distribution);
+        updateBreakdownBar(last24h);
       } catch (error) {
         showError('Failed to fetch stats: ' + error.message);
       }
