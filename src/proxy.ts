@@ -78,10 +78,12 @@ export async function proxyRequest(
       throw new Error(`Upstream returned ${upstreamResponse.status}`);
     }
 
-    reply.code(200);
-    reply.header('content-type', 'text/event-stream');
-    reply.header('cache-control', 'no-cache');
-    reply.header('connection', 'keep-alive');
+    reply.hijack();
+    reply.raw.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache',
+      'connection': 'keep-alive',
+    });
 
     const usage: TokenUsage = {
       input_tokens: 0,

@@ -41,10 +41,12 @@ fastify.post('/v1/messages', async (request, reply) => {
 
   // Accept both x-api-key and Authorization: Bearer
   let apiKey = request.headers['x-api-key'] as string;
+  let keySource = 'x-api-key';
   if (!apiKey) {
     const auth = request.headers['authorization'] as string;
     if (auth?.startsWith('Bearer ')) {
       apiKey = auth.substring(7);
+      keySource = 'bearer';
     }
   }
 
@@ -55,6 +57,9 @@ fastify.post('/v1/messages', async (request, reply) => {
     );
     return reply.code(401).send({ error: 'Missing x-api-key header' });
   }
+
+  const maskedKey = apiKey.substring(0, 8) + '***';
+  logger.info(`Key: ${maskedKey} (${keySource})`);
 
   const body = request.body as any;
 
