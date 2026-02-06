@@ -83,11 +83,16 @@ fastify.setNotFoundHandler((request, reply) => {
 async function start() {
   try {
     await fastify.listen({ port: config.port, host: config.host });
+
+    const maskedKey = config.zaiApiKey.substring(0, 5) + '***';
+
     logger.info(
       { host: config.host, port: config.port },
       'Claude API Proxy server started'
     );
     logger.info(`Health check: http://${config.host}:${config.port}/health`);
+    logger.info(`Dashboard: http://${config.host}:${config.port}/ui`);
+    logger.info(`ZAI API key: ${maskedKey} (loaded)`);
   } catch (error) {
     logger.error({ error }, 'Failed to start server');
     process.exit(1);
