@@ -4,7 +4,7 @@
   "description": "API proxy for routing Claude requests by model to different backends",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "nodemon --signal SIGTERM --watch src --ext ts --exec 'tsx src/index.ts'",
     "build": "tsc",
     "start": "node dist/index.js",
     "stats": "tsx src/stats.ts",
@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "nodemon": "^3.1.11",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   }
