@@ -13,6 +13,12 @@ const fastify = Fastify({
 
 registerUiRoutes(fastify);
 
+// Log all responses in one line
+fastify.addHook('onResponse', async (request, reply) => {
+  const time = reply.elapsedTime.toFixed(0);
+  logger.info(`${request.method} ${request.url} - ${reply.statusCode} (${time}ms)`);
+});
+
 fastify.post('/v1/messages', async (request, reply) => {
   const startTime = Date.now();
   const apiKey = request.headers['x-api-key'] as string;
