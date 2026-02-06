@@ -24,6 +24,10 @@ const consoleLogger = pino({
       colorize: true,
       translateTime: 'HH:MM:ss',
       ignore: 'pid,hostname',
+      customLevels: 'trace:10,debug:20,info:30,warn:40,error:50,fatal:60',
+      customColors: 'trace:gray,debug:blue,info:green,warn:yellow,error:red,fatal:red',
+      levelFirst: false,
+      messageFormat: '{msg}',
     },
   },
 });

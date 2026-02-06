@@ -13,10 +13,26 @@ const fastify = Fastify({
 
 registerUiRoutes(fastify);
 
-// Log all responses in one line
+// Log all responses in one line with fixed-width columns
 fastify.addHook('onResponse', async (request, reply) => {
   const time = reply.elapsedTime.toFixed(0);
-  logger.info(`${request.method} ${request.url} - ${reply.statusCode} (${time}ms)`);
+  const method = request.method.padEnd(4);
+
+  let modelName = '---';
+  if (request.url === '/v1/messages' && request.body) {
+    const body = request.body as any;
+    const fullModel = body.model || '';
+
+    // Extract short model name (sonnet, opus, haiku)
+    if (fullModel.includes('sonnet')) modelName = 'sonnet';
+    else if (fullModel.includes('opus')) modelName = 'opus';
+    else if (fullModel.includes('haiku')) modelName = 'haiku';
+    else if (fullModel) modelName = 'other';
+  }
+
+  const model = `[${modelName.padEnd(6)}]`;
+
+  logger.info(`${model} ${method} ${request.url} - ${reply.statusCode} (${time}ms)`);
 });
 
 fastify.post('/v1/messages', async (request, reply) => {
