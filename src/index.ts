@@ -1,0 +1,108 @@
+import Fastify from 'fastify';
+import { config } from './config.js';
+import { getBackend } from './router.js';
+import { proxyRequest } from './proxy.js';
+import { logRequest } from './logger.js';
+import { logger } from './logger.js';
+import { registerUiRoutes } from './ui.js';
+
+const fastify = Fastify({
+  logger: false,
+  disableRequestLogging: true,
+});
+
+registerUiRoutes(fastify);
+
+fastify.post('/v1/messages', async (request, reply) => {
+  const startTime = Date.now();
+  const apiKey = request.headers['x-api-key'] as string;
+
+  if (!apiKey) {
+    return reply.code(401).send({ error: 'Missing x-api-key header' });
+  }
+
+  const body = request.body as any;
+
+  if (!body || !body.model) {
+    return reply.code(400).send({ error: 'Missing model field in request body' });
+  }
+
+  const backend = getBackend(body.model, apiKey);
+
+  try {
+    const usage = await proxyRequest(
+      {
+        backend,
+        body,
+        headers: request.headers as Record<string, string>,
+      },
+      reply
+    );
+
+    const latency = Date.now() - startTime;
+
+    logRequest({
+      ts: new Date().toISOString(),
+      model: body.model,
+      backend: backend.name,
+      input_tokens: usage.input_tokens,
+      output_tokens: usage.output_tokens,
+      latency_ms: latency,
+      status: 'success',
+    });
+  } catch (error: any) {
+    const latency = Date.now() - startTime;
+
+    logRequest({
+      ts: new Date().toISOString(),
+      model: body.model,
+      backend: backend.name,
+      input_tokens: 0,
+      output_tokens: 0,
+      latency_ms: latency,
+      status: 'error',
+      error: error.message || 'Unknown error',
+    });
+  }
+});
+
+fastify.get('/health', async (request, reply) => {
+  return {
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+  };
+});
+
+fastify.setNotFoundHandler((request, reply) => {
+  reply.code(404).send({
+    error: 'Not Found',
+    message: `Route ${request.method} ${request.url} not found`,
+  });
+});
+
+async function start() {
+  try {
+    await fastify.listen({ port: config.port, host: config.host });
+    logger.info(
+      { host: config.host, port: config.port },
+      'Claude API Proxy server started'
+    );
+    logger.info(`Health check: http://${config.host}:${config.port}/health`);
+  } catch (error) {
+    logger.error({ error }, 'Failed to start server');
+    process.exit(1);
+  }
+}
+
+function shutdown() {
+  logger.info('Shutting down server...');
+  fastify.close().then(() => {
+    logger.info('Server closed');
+    process.exit(0);
+  });
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
+start();

@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Proxy Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 2rem;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      color: #f1f5f9;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      margin-bottom: 2rem;
+    }
+
+    .summary-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 1.5rem;
+    }
+
+    .card-title {
+      font-size: 0.875rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+
+    .card-value {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #f1f5f9;
+      margin-bottom: 0.5rem;
+    }
+
+    .card-breakdown {
+      font-size: 0.875rem;
+      color: #cbd5e1;
+    }
+
+    .card-breakdown span {
+      display: block;
+      margin-top: 0.25rem;
+    }
+
+    .backend-anthropic {
+      color: #60a5fa;
+    }
+
+    .backend-zai {
+      color: #f87171;
+    }
+
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+      gap: 2rem;
+      margin-bottom: 2rem;
+    }
+
+    .chart-container {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 1.5rem;
+    }
+
+    .chart-title {
+      font-size: 1.25rem;
+      margin-bottom: 1rem;
+      color: #f1f5f9;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      height: 300px;
+    }
+
+    .chart-wrapper.pie {
+      height: 250px;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 3rem;
+      color: #94a3b8;
+    }
+
+    .error {
+      background: #991b1b;
+      border: 1px solid #dc2626;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      color: #fecaca;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Claude Proxy Dashboard</h1>
+    <p class="subtitle">Token usage and request metrics</p>
+
+    <div id="error-container"></div>
+
+    <div class="summary-cards">
+      <div class="card">
+        <div class="card-title">Today</div>
+        <div class="card-value" id="today-requests">-</div>
+        <div class="card-breakdown">
+          <span id="today-tokens">- tokens</span>
+          <span class="backend-anthropic" id="today-anthropic">Anthropic: -</span>
+          <span class="backend-zai" id="today-zai">Z.ai: -</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">This Week</div>
+        <div class="card-value" id="week-requests">-</div>
+        <div class="card-breakdown">
+          <span id="week-tokens">- tokens</span>
+          <span class="backend-anthropic" id="week-anthropic">Anthropic: -</span>
+          <span class="backend-zai" id="week-zai">Z.ai: -</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Total</div>
+        <div class="card-value" id="total-requests">-</div>
+        <div class="card-breakdown">
+          <span>All time requests</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-container">
+        <div class="chart-title">Daily Usage (Last 14 Days)</div>
+        <div class="chart-wrapper">
+          <canvas id="dailyChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-container">
+        <div class="chart-title">Weekly Usage (Last 8 Weeks)</div>
+        <div class="chart-wrapper">
+          <canvas id="weeklyChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-container">
+        <div class="chart-title">Backend Distribution (This Week)</div>
+        <div class="chart-wrapper pie">
+          <canvas id="distributionChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = {
+      anthropicInput: '#3b82f6',
+      anthropicOutput: '#60a5fa',
+      zaiInput: '#dc2626',
+      zaiOutput: '#f87171',
+    };
+
+    let charts = {};
+
+    function formatNumber(num) {
+      if (num >= 1_000_000) {
+        return (num / 1_000_000).toFixed(1) + 'M';
+      } else if (num >= 1_000) {
+        return (num / 1_000).toFixed(1) + 'K';
+      }
+      return num.toLocaleString();
+    }
+
+    function showError(message) {
+      const container = document.getElementById('error-container');
+      container.innerHTML = `<div class="error">${message}</div>`;
+    }
+
+    function updateSummaryCards(summary) {
+      const todayTotal = summary.today.backends.anthropic.total_tokens + summary.today.backends.zai.total_tokens;
+      const weekTotal = summary.thisWeek.backends.anthropic.total_tokens + summary.thisWeek.backends.zai.total_tokens;
+
+      document.getElementById('today-requests').textContent = summary.today.requests;
+      document.getElementById('today-tokens').textContent = formatNumber(todayTotal) + ' tokens';
+      document.getElementById('today-anthropic').textContent = 'Anthropic: ' + formatNumber(summary.today.backends.anthropic.total_tokens);
+      document.getElementById('today-zai').textContent = 'Z.ai: ' + formatNumber(summary.today.backends.zai.total_tokens);
+
+      document.getElementById('week-requests').textContent = summary.thisWeek.requests;
+      document.getElementById('week-tokens').textContent = formatNumber(weekTotal) + ' tokens';
+      document.getElementById('week-anthropic').textContent = 'Anthropic: ' + formatNumber(summary.thisWeek.backends.anthropic.total_tokens);
+      document.getElementById('week-zai').textContent = 'Z.ai: ' + formatNumber(summary.thisWeek.backends.zai.total_tokens);
+
+      document.getElementById('total-requests').textContent = summary.totalRequests.toLocaleString();
+    }
+
+    function createStackedBarChart(canvasId, data, labelKey) {
+      const ctx = document.getElementById(canvasId);
+
+      if (charts[canvasId]) {
+        charts[canvasId].destroy();
+      }
+
+      charts[canvasId] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.map(d => d[labelKey]),
+          datasets: [
+            {
+              label: 'Anthropic Input',
+              data: data.map(d => d.backends.anthropic.input_tokens),
+              backgroundColor: COLORS.anthropicInput,
+              stack: 'anthropic',
+            },
+            {
+              label: 'Anthropic Output',
+              data: data.map(d => d.backends.anthropic.output_tokens),
+              backgroundColor: COLORS.anthropicOutput,
+              stack: 'anthropic',
+            },
+            {
+              label: 'Z.ai Input',
+              data: data.map(d => d.backends.zai.input_tokens),
+              backgroundColor: COLORS.zaiInput,
+              stack: 'zai',
+            },
+            {
+              label: 'Z.ai Output',
+              data: data.map(d => d.backends.zai.output_tokens),
+              backgroundColor: COLORS.zaiOutput,
+              stack: 'zai',
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#e2e8f0' }
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return context.dataset.label + ': ' + formatNumber(context.parsed.y);
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              stacked: true,
+              ticks: { color: '#94a3b8' },
+              grid: { color: '#334155' }
+            },
+            y: {
+              stacked: true,
+              ticks: {
+                color: '#94a3b8',
+                callback: function(value) {
+                  return formatNumber(value);
+                }
+              },
+              grid: { color: '#334155' }
+            }
+          }
+        }
+      });
+    }
+
+    function updateDailyChart(data) {
+      createStackedBarChart('dailyChart', data.days, 'label');
+    }
+
+    function updateWeeklyChart(data) {
+      createStackedBarChart('weeklyChart', data.weeks, 'label');
+    }
+
+    function updateDistributionChart(data) {
+      const ctx = document.getElementById('distributionChart');
+
+      if (charts['distributionChart']) {
+        charts['distributionChart'].destroy();
+      }
+
+      charts['distributionChart'] = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: ['Anthropic', 'Z.ai'],
+          datasets: [{
+            data: [data.anthropic.tokens, data.zai.tokens],
+            backgroundColor: [COLORS.anthropicInput, COLORS.zaiInput],
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#e2e8f0' }
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const label = context.label || '';
+                  const value = formatNumber(context.parsed);
+                  const percentage = data[label.toLowerCase()].percentage.toFixed(1);
+                  return `${label}: ${value} (${percentage}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    async function fetchAndUpdateCharts() {
+      try {
+        const [summary, daily, weekly, distribution] = await Promise.all([
+          fetch('/api/stats/summary').then(r => r.json()),
+          fetch('/api/stats/daily?days=14').then(r => r.json()),
+          fetch('/api/stats/weekly?weeks=8').then(r => r.json()),
+          fetch('/api/stats/backend-distribution').then(r => r.json())
+        ]);
+
+        updateSummaryCards(summary);
+        updateDailyChart(daily);
+        updateWeeklyChart(weekly);
+        updateDistributionChart(distribution);
+      } catch (error) {
+        showError('Failed to fetch stats: ' + error.message);
+      }
+    }
+
+    fetchAndUpdateCharts();
+    setInterval(fetchAndUpdateCharts, 30000);
+  </script>
+</body>
+</html>

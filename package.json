@@ -1,0 +1,25 @@
+{
+  "name": "claude-proxy",
+  "version": "1.0.0",
+  "description": "API proxy for routing Claude requests by model to different backends",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "stats": "tsx src/stats.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/static": "^9.0.0",
+    "dotenv": "^16.4.5",
+    "fastify": "^5.0.0",
+    "pino": "^9.0.0",
+    "pino-pretty": "^11.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
