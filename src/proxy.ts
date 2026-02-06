@@ -19,6 +19,7 @@ const TIMEOUT_MS = 30000;
 
 const FORWARDED_HEADERS = [
   'anthropic-version',
+  'anthropic-beta',
   'anthropic-dangerous-direct-browser-access',
 ];
 

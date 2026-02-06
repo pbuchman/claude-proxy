@@ -9,6 +9,7 @@ import { registerUiRoutes } from './ui.js';
 const fastify = Fastify({
   logger: false,
   disableRequestLogging: true,
+  forceCloseConnections: true,
 });
 
 registerUiRoutes(fastify);
@@ -19,7 +20,7 @@ fastify.addHook('onResponse', async (request, reply) => {
   const method = request.method.padEnd(4);
 
   let modelName = '---';
-  if (request.url === '/v1/messages' && request.body) {
+  if (request.url.startsWith('/v1/messages') && request.body) {
     const body = request.body as any;
     const fullModel = body.model || '';
 
@@ -37,9 +38,21 @@ fastify.addHook('onResponse', async (request, reply) => {
 
 fastify.post('/v1/messages', async (request, reply) => {
   const startTime = Date.now();
-  const apiKey = request.headers['x-api-key'] as string;
+
+  // Accept both x-api-key and Authorization: Bearer
+  let apiKey = request.headers['x-api-key'] as string;
+  if (!apiKey) {
+    const auth = request.headers['authorization'] as string;
+    if (auth?.startsWith('Bearer ')) {
+      apiKey = auth.substring(7);
+    }
+  }
 
   if (!apiKey) {
+    logger.warn(
+      { headers: Object.keys(request.headers) },
+      '401: no API key found in x-api-key or Authorization headers'
+    );
     return reply.code(401).send({ error: 'Missing x-api-key header' });
   }
 
@@ -125,28 +138,27 @@ async function start() {
   }
 }
 
-function shutdown() {
-  logger.info('Shutting down server...');
-  fastify.close().then(
-    () => {
-      logger.info('Server closed');
-      process.exit(0);
-    },
-    (err) => {
-      logger.error({ error: err }, 'Error during shutdown, forcing exit');
-      process.exit(1);
-    }
-  );
+let shuttingDown = false;
 
-  // Force exit after 2 seconds if graceful shutdown fails
-  setTimeout(() => {
-    logger.warn('Forcing shutdown after timeout');
+function shutdown(signal: string) {
+  if (shuttingDown) {
     process.exit(1);
-  }, 2000);
+  }
+  shuttingDown = true;
+
+  logger.info(`Shutting down (${signal})...`);
+
+  // Force exit after 2 seconds - .unref() so it doesn't block exit
+  setTimeout(() => process.exit(1), 2000).unref();
+
+  fastify.close().then(
+    () => process.exit(0),
+    () => process.exit(1),
+  );
 }
 
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
-process.on('SIGHUP', shutdown); // Handle tsx watch restarts
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGHUP', () => shutdown('SIGHUP'));
 
 start();
