@@ -31,7 +31,17 @@ function stripThinkingBlocks(body: any): any {
   const messages = body.messages.map((msg: any) => {
     if (msg.role !== 'assistant' || !Array.isArray(msg.content)) return msg;
 
-    const filtered = msg.content.filter((block: any) => block.type !== 'thinking');
+    const filtered = msg.content.filter((block: any) => {
+      if (block.type === 'thinking') return false;
+
+      // Remove text blocks that are empty or contain only whitespace
+      if (block.type === 'text') {
+        return block.text && block.text.trim().length > 0;
+      }
+
+      return true;
+    });
+
     if (filtered.length === msg.content.length) return msg;
 
     return { ...msg, content: filtered };
