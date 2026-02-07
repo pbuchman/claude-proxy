@@ -14,6 +14,7 @@ export interface RequestLog {
   latency_ms: number;
   status: 'success' | 'error';
   error?: string;
+  prompt?: string;
 }
 
 const consoleLogger = pino({
@@ -31,6 +32,20 @@ const consoleLogger = pino({
     },
   },
 });
+
+function shortModel(model: string): string {
+  const m = model.toLowerCase();
+  if (m.includes('sonnet')) return 'sonnet';
+  if (m.includes('opus')) return 'opus';
+  if (m.includes('haiku')) return 'haiku';
+  return 'other';
+}
+
+function fmtTokens(n: number): string {
+  if (n >= 10000) return (n / 1000).toFixed(0) + 'k';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+  return String(n);
+}
 
 function ensureLogDirectory(): void {
   if (!existsSync(config.logDir)) {
@@ -50,26 +65,17 @@ export function logRequest(data: RequestLog): void {
     consoleLogger.error({ error }, 'Failed to write to JSONL log file');
   }
 
+  const model = shortModel(data.model).padEnd(6);
+  const backend = data.backend === 'anthropic' ? 'ant' : 'zai';
+  const latency = `${data.latency_ms}ms`.padStart(7);
+  const prompt = data.prompt ? `  "${data.prompt}"` : '';
+
   if (data.status === 'success') {
-    consoleLogger.info(
-      {
-        model: data.model,
-        backend: data.backend,
-        tokens: `${data.input_tokens}→${data.output_tokens}`,
-        latency: `${data.latency_ms}ms`,
-      },
-      'Request completed'
-    );
+    const cache = data.cache_read_input_tokens > 0 ? `,${fmtTokens(data.cache_read_input_tokens)}` : '';
+    const tokens = `${fmtTokens(data.input_tokens)}→${fmtTokens(data.output_tokens)}${cache}`.padEnd(11);
+    consoleLogger.info(`[${model}|${backend}] ${tokens} ${latency}${prompt}`);
   } else {
-    consoleLogger.error(
-      {
-        model: data.model,
-        backend: data.backend,
-        error: data.error,
-        latency: `${data.latency_ms}ms`,
-      },
-      'Request failed'
-    );
+    consoleLogger.error(`[${model}|${backend}] ${'ERROR'.padEnd(11)} ${latency}  ${data.error}${prompt}`);
   }
 }
 

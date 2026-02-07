@@ -103,4 +103,29 @@ export function registerUiRoutes(fastify: FastifyInstance) {
       cache_read_percentage: totalTokens > 0 ? (cacheReadTokens / totalTokens) * 100 : 0,
     };
   });
+
+  fastify.get('/api/stats/last-24h-by-model', async (request, reply) => {
+    const logs = readLogs();
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+    const models: Record<string, { requests: number; input_tokens: number; output_tokens: number }> = {};
+
+    for (const log of logs) {
+      if (new Date(log.ts) < cutoff) continue;
+
+      const m = log.model.toLowerCase();
+      const key = m.includes('sonnet') ? 'sonnet'
+        : m.includes('opus') ? 'opus'
+        : m.includes('haiku') ? 'haiku'
+        : 'other';
+
+      if (!models[key]) models[key] = { requests: 0, input_tokens: 0, output_tokens: 0 };
+      models[key].requests++;
+      models[key].input_tokens += log.input_tokens;
+      models[key].output_tokens += log.output_tokens;
+    }
+
+    return { models };
+  });
 }

@@ -1,6 +1,13 @@
 import { FastifyReply } from 'fastify';
+import { Agent } from 'undici';
 import { Backend } from './router.js';
 import { logger } from './logger.js';
+
+const dispatcher = new Agent({
+  connections: 128,
+  pipelining: 1,
+  keepAliveTimeout: 60_000,
+});
 
 export interface TokenUsage {
   input_tokens: number;
@@ -11,11 +18,12 @@ export interface TokenUsage {
 
 interface ProxyOptions {
   backend: Backend;
+  path: string;
   body: any;
   headers: Record<string, string>;
 }
 
-const TIMEOUT_MS = 30000;
+const TIMEOUT_MS = 900_000;
 
 const FORWARDED_HEADERS = [
   'anthropic-version',
@@ -23,15 +31,21 @@ const FORWARDED_HEADERS = [
   'anthropic-dangerous-direct-browser-access',
 ];
 
+const STRIPPED_RESPONSE_HEADERS = new Set([
+  'content-encoding',
+  'content-length',
+  'transfer-encoding',
+]);
+
 export async function proxyRequest(
   options: ProxyOptions,
   reply: FastifyReply
 ): Promise<TokenUsage> {
-  const { backend, body, headers } = options;
+  const { backend, path, body, headers } = options;
 
   const upstreamHeaders: Record<string, string> = {
     'content-type': 'application/json',
-    'x-api-key': backend.apiKey,
+    ...backend.authHeaders,
   };
 
   for (const header of FORWARDED_HEADERS) {
@@ -44,38 +58,55 @@ export async function proxyRequest(
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const upstreamUrl = `${backend.url}/v1/messages`;
+    const upstreamUrl = `${backend.url}${path}`;
 
     logger.debug(
-      { backend: backend.name, url: upstreamUrl, model: body.model },
+      { backend: backend.name, url: upstreamUrl, model: body?.model },
       'Proxying request'
     );
 
     const upstreamResponse = await fetch(upstreamUrl, {
       method: 'POST',
       headers: upstreamHeaders,
-      body: JSON.stringify(body),
+      body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
-    });
+      dispatcher,
+    } as any);
 
     clearTimeout(timeoutId);
 
     if (!upstreamResponse.ok) {
       const errorBody = await upstreamResponse.text();
-      logger.warn(
-        {
-          backend: backend.name,
-          status: upstreamResponse.status,
-          error: errorBody,
-        },
-        'Upstream error response'
-      );
 
       reply.code(upstreamResponse.status);
-      reply.headers(Object.fromEntries(upstreamResponse.headers.entries()));
+      for (const [key, value] of upstreamResponse.headers.entries()) {
+        if (!STRIPPED_RESPONSE_HEADERS.has(key)) reply.header(key, value);
+      }
       reply.send(errorBody);
 
-      throw new Error(`Upstream returned ${upstreamResponse.status}`);
+      let detail = '';
+      try { detail = JSON.parse(errorBody)?.error?.message || errorBody.slice(0, 200); } catch { detail = errorBody.slice(0, 200); }
+      throw new Error(`${upstreamResponse.status}: ${detail}`);
+    }
+
+    const contentType = upstreamResponse.headers.get('content-type') || '';
+    const isStreaming = contentType.includes('text/event-stream');
+
+    const usage: TokenUsage = {
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+    };
+
+    if (!isStreaming) {
+      const responseBody = await upstreamResponse.text();
+      reply.code(200);
+      for (const [key, value] of upstreamResponse.headers.entries()) {
+        if (!STRIPPED_RESPONSE_HEADERS.has(key)) reply.header(key, value);
+      }
+      reply.send(responseBody);
+      return usage;
     }
 
     reply.hijack();
@@ -85,12 +116,6 @@ export async function proxyRequest(
       'connection': 'keep-alive',
     });
 
-    const usage: TokenUsage = {
-      input_tokens: 0,
-      output_tokens: 0,
-      cache_creation_input_tokens: 0,
-      cache_read_input_tokens: 0,
-    };
     let buffer = '';
 
     if (!upstreamResponse.body) {
@@ -137,21 +162,14 @@ export async function proxyRequest(
       }
 
       reply.raw.end();
-
-      if (usage.input_tokens === 0 && usage.output_tokens === 0) {
-        logger.warn('No token usage found in stream');
-      }
-
       return usage;
     } catch (streamError) {
-      logger.error({ error: streamError }, 'Error during stream processing');
       throw streamError;
     }
   } catch (error: any) {
     clearTimeout(timeoutId);
 
     if (error.name === 'AbortError') {
-      logger.error({ backend: backend.name }, 'Request timeout');
       if (!reply.sent) {
         reply.code(504).send({ error: 'Gateway Timeout' });
       }
@@ -159,7 +177,6 @@ export async function proxyRequest(
     }
 
     if (error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND') {
-      logger.error({ backend: backend.name, error: error.message }, 'Connection failed');
       if (!reply.sent) {
         reply.code(502).send({ error: 'Bad Gateway' });
       }

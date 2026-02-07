@@ -261,6 +261,24 @@
       </div>
     </div>
 
+    <div class="breakdown-container">
+      <div class="breakdown-title">Last 24 Hours Requests by Model</div>
+      <div class="breakdown-bar" id="model-requests-bar"></div>
+      <div class="breakdown-legend" id="model-requests-legend"></div>
+    </div>
+
+    <div class="breakdown-container">
+      <div class="breakdown-title">Last 24 Hours Input Tokens by Model</div>
+      <div class="breakdown-bar" id="model-input-bar"></div>
+      <div class="breakdown-legend" id="model-input-legend"></div>
+    </div>
+
+    <div class="breakdown-container">
+      <div class="breakdown-title">Last 24 Hours Output Tokens by Model</div>
+      <div class="breakdown-bar" id="model-output-bar"></div>
+      <div class="breakdown-legend" id="model-output-legend"></div>
+    </div>
+
     <div class="charts">
       <div class="chart-container">
         <div class="chart-title">Daily Usage (Last 14 Days)</div>
@@ -488,14 +506,61 @@
       }
     }
 
+    const MODEL_COLORS = {
+      sonnet: '#10b981',
+      opus: '#a78bfa',
+      haiku: '#f59e0b',
+      other: '#64748b',
+    };
+
+    const MODEL_ORDER = ['sonnet', 'opus', 'haiku', 'other'];
+
+    function renderModelBar(barId, legendId, models, valueKey) {
+      const bar = document.getElementById(barId);
+      const legend = document.getElementById(legendId);
+
+      const entries = MODEL_ORDER
+        .filter(m => models[m] && models[m][valueKey] > 0)
+        .map(m => ({ name: m, value: models[m][valueKey] }));
+
+      const total = entries.reduce((sum, e) => sum + e.value, 0);
+      if (total === 0) {
+        bar.innerHTML = '<div style="width:100%;display:flex;align-items:center;justify-content:center;color:#64748b">No data</div>';
+        legend.innerHTML = '';
+        return;
+      }
+
+      bar.innerHTML = entries.map(e => {
+        const pct = (e.value / total) * 100;
+        const label = pct > 10 ? formatNumber(e.value) : '';
+        return `<div class="breakdown-segment" style="width:${pct}%;background:${MODEL_COLORS[e.name]}">${label}</div>`;
+      }).join('');
+
+      legend.innerHTML = entries.map(e => {
+        const pct = ((e.value / total) * 100).toFixed(1);
+        return `<div class="legend-item">
+          <span class="legend-color" style="background:${MODEL_COLORS[e.name]}"></span>
+          <span class="legend-label">${e.name}: ${formatNumber(e.value)} (${pct}%)</span>
+        </div>`;
+      }).join('');
+    }
+
+    function updateModelBreakdowns(data) {
+      const models = data.models;
+      renderModelBar('model-requests-bar', 'model-requests-legend', models, 'requests');
+      renderModelBar('model-input-bar', 'model-input-legend', models, 'input_tokens');
+      renderModelBar('model-output-bar', 'model-output-legend', models, 'output_tokens');
+    }
+
     async function fetchAndUpdateCharts() {
       try {
-        const [summary, daily, weekly, distribution, last24h] = await Promise.all([
+        const [summary, daily, weekly, distribution, last24h, byModel] = await Promise.all([
           fetch('/api/stats/summary').then(r => r.json()),
           fetch('/api/stats/daily?days=14').then(r => r.json()),
           fetch('/api/stats/weekly?weeks=8').then(r => r.json()),
           fetch('/api/stats/backend-distribution').then(r => r.json()),
-          fetch('/api/stats/last-24h').then(r => r.json())
+          fetch('/api/stats/last-24h').then(r => r.json()),
+          fetch('/api/stats/last-24h-by-model').then(r => r.json()),
         ]);
 
         updateSummaryCards(summary);
@@ -503,6 +568,7 @@
         updateWeeklyChart(weekly);
         updateDistributionChart(distribution);
         updateBreakdownBar(last24h);
+        updateModelBreakdowns(byModel);
       } catch (error) {
         showError('Failed to fetch stats: ' + error.message);
       }

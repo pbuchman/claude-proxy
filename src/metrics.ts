@@ -79,23 +79,35 @@ function addTokens(stats: TokenStats, log: RequestLog): void {
   stats.total_tokens += log.input_tokens + log.output_tokens;
 }
 
+let cachedLogs: RequestLog[] = [];
+let cacheTime = 0;
+const CACHE_TTL_MS = 5000;
+
 export function readLogs(): RequestLog[] {
+  const now = Date.now();
+  if (now - cacheTime < CACHE_TTL_MS) return cachedLogs;
+
   const logFilePath = join(config.logDir, 'requests.jsonl');
 
   if (!existsSync(logFilePath)) {
-    return [];
+    cachedLogs = [];
+    cacheTime = now;
+    return cachedLogs;
   }
 
   const content = readFileSync(logFilePath, 'utf8');
   const lines = content.trim().split('\n').filter(line => line.length > 0);
 
-  return lines.map(line => {
+  cachedLogs = lines.map(line => {
     try {
       return JSON.parse(line) as RequestLog;
     } catch (error) {
       return null;
     }
   }).filter((log): log is RequestLog => log !== null && log.status === 'success');
+
+  cacheTime = now;
+  return cachedLogs;
 }
 
 export function aggregateDaily(logs: RequestLog[], days: number = 14): DailyStats[] {

@@ -1,7 +1,7 @@
 import { config as dotenvConfig } from 'dotenv';
 import { resolve } from 'path';
 
-dotenvConfig();
+dotenvConfig({ override: true });
 
 export interface Config {
   port: number;

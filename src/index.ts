@@ -10,103 +10,105 @@ const fastify = Fastify({
   logger: false,
   disableRequestLogging: true,
   forceCloseConnections: true,
+  bodyLimit: 100 * 1024 * 1024,
 });
 
 registerUiRoutes(fastify);
 
-// Log all responses in one line with fixed-width columns
-fastify.addHook('onResponse', async (request, reply) => {
-  const time = reply.elapsedTime.toFixed(0);
-  const method = request.method.padEnd(4);
+function extractPromptSnippet(body: any, maxLen = 80): string {
+  if (!body?.messages?.length) return '';
 
-  let modelName = '---';
-  if (request.url.startsWith('/v1/messages') && request.body) {
-    const body = request.body as any;
-    const fullModel = body.model || '';
+  for (let i = body.messages.length - 1; i >= 0; i--) {
+    if (body.messages[i].role !== 'user') continue;
 
-    // Extract short model name (sonnet, opus, haiku)
-    if (fullModel.includes('sonnet')) modelName = 'sonnet';
-    else if (fullModel.includes('opus')) modelName = 'opus';
-    else if (fullModel.includes('haiku')) modelName = 'haiku';
-    else if (fullModel) modelName = 'other';
-  }
+    const content = body.messages[i].content;
+    let text = '';
 
-  const model = `[${modelName.padEnd(6)}]`;
-
-  logger.info(`${model} ${method} ${request.url} - ${reply.statusCode} (${time}ms)`);
-});
-
-fastify.post('/v1/messages', async (request, reply) => {
-  const startTime = Date.now();
-
-  // Accept both x-api-key and Authorization: Bearer
-  let apiKey = request.headers['x-api-key'] as string;
-  let keySource = 'x-api-key';
-  if (!apiKey) {
-    const auth = request.headers['authorization'] as string;
-    if (auth?.startsWith('Bearer ')) {
-      apiKey = auth.substring(7);
-      keySource = 'bearer';
+    if (typeof content === 'string') {
+      text = content;
+    } else if (Array.isArray(content)) {
+      const block = content.find((b: any) => b.type === 'text');
+      text = block?.text || '';
     }
+
+    text = text.replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+
+    return text.length > maxLen ? text.substring(0, maxLen) + '...' : text;
   }
 
-  if (!apiKey) {
-    logger.warn(
-      { headers: Object.keys(request.headers) },
-      '401: no API key found in x-api-key or Authorization headers'
-    );
-    return reply.code(401).send({ error: 'Missing x-api-key header' });
-  }
+  return '';
+}
 
-  const maskedKey = apiKey.substring(0, 8) + '***';
-  logger.info(`Key: ${maskedKey} (${keySource})`);
+function hasAuth(headers: Record<string, any>): boolean {
+  return !!(headers['x-api-key'] || headers['authorization']);
+}
+
+// Proxy all /v1/* routes (messages, count_tokens, etc.)
+fastify.all('/v1/*', async (request, reply) => {
+  const startTime = Date.now();
+  const headers = request.headers as Record<string, string>;
+
+  if (!hasAuth(headers)) {
+    logger.warn({ headers: Object.keys(headers) }, '401: no auth header');
+    return reply.code(401).send({ error: 'Missing authentication' });
+  }
 
   const body = request.body as any;
+  const model = body?.model || '';
 
-  if (!body || !body.model) {
-    return reply.code(400).send({ error: 'Missing model field in request body' });
+  if (!model) {
+    // No model in body (e.g. count_tokens) - default to anthropic passthrough
   }
 
-  const backend = getBackend(body.model, apiKey);
+  const backend = getBackend(model, headers);
+  const prompt = extractPromptSnippet(body);
 
   try {
     const usage = await proxyRequest(
       {
         backend,
+        path: request.url,
         body,
-        headers: request.headers as Record<string, string>,
+        headers,
       },
       reply
     );
 
     const latency = Date.now() - startTime;
 
-    logRequest({
-      ts: new Date().toISOString(),
-      model: body.model,
-      backend: backend.name,
-      input_tokens: usage.input_tokens,
-      output_tokens: usage.output_tokens,
-      cache_creation_input_tokens: usage.cache_creation_input_tokens,
-      cache_read_input_tokens: usage.cache_read_input_tokens,
-      latency_ms: latency,
-      status: 'success',
-    });
+    if (model) {
+      logRequest({
+        ts: new Date().toISOString(),
+        model,
+        backend: backend.name,
+        input_tokens: usage.input_tokens,
+        output_tokens: usage.output_tokens,
+        cache_creation_input_tokens: usage.cache_creation_input_tokens,
+        cache_read_input_tokens: usage.cache_read_input_tokens,
+        latency_ms: latency,
+        status: 'success',
+        prompt,
+      });
+    }
   } catch (error: any) {
     const latency = Date.now() - startTime;
 
-    logRequest({
-      ts: new Date().toISOString(),
-      model: body.model,
-      backend: backend.name,
-      input_tokens: 0,
-      output_tokens: 0,
-      cache_creation_input_tokens: 0,
-      cache_read_input_tokens: 0,
-      latency_ms: latency,
-      status: 'error',
-      error: error.message || 'Unknown error',
-    });
+    if (model) {
+      logRequest({
+        ts: new Date().toISOString(),
+        model,
+        backend: backend.name,
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+        latency_ms: latency,
+        status: 'error',
+        error: error.message || 'Unknown error',
+        prompt,
+      });
+    }
   }
 });
 
@@ -153,7 +155,6 @@ function shutdown(signal: string) {
 
   logger.info(`Shutting down (${signal})...`);
 
-  // Force exit after 2 seconds - .unref() so it doesn't block exit
   setTimeout(() => process.exit(1), 2000).unref();
 
   fastify.close().then(
