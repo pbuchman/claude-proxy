@@ -38,12 +38,14 @@ Claude Code ──→ localhost:3001 ──→ claude-proxy
 ## Why This Matters
 
 **Without proxy:**
+
 - Hit limits mid-week
 - Pay $200-400 in monthly overages OR stop working
 - Stressful quota management
 - **Total cost:** $400-600/month
 
 **With proxy:**
+
 - Opus for critical thinking (Claude API)
 - Sonnet and Haiku for execution (Z.ai)
 - Never hit expensive pay-as-you-go
@@ -53,16 +55,16 @@ Claude Code ──→ localhost:3001 ──→ claude-proxy
 
 ## When to Use Which Model
 
-| Task Type | Model | Routed To | Why |
-|-----------|-------|-----------|-----|
-| System architecture | Opus 4.6 | Anthropic | Deep reasoning required |
-| Security review | Opus 4.6 | Anthropic | Critical decisions need premium quality |
-| Algorithm optimization | Opus 4.6 | Anthropic | Complex analysis worth the quota |
-| API endpoint implementation | Sonnet 4.5 | Z.ai GLM-4.7 | Execution work, saves quota |
-| Refactoring functions | Sonnet 4.5 | Z.ai GLM-4.7 | Pattern matching, good enough |
-| Writing unit tests | Sonnet 4.5 | Z.ai GLM-4.7 | Formulaic, preserves limits |
-| Quick file operations | Haiku 4.5 | Z.ai GLM-4.5-Air | Fast, offloads from Claude |
-| Code analysis | Haiku 4.5 | Z.ai GLM-4.5-Air | Efficient scanning |
+| Task Type                   | Model      | Routed To        | Why                                     |
+| --------------------------- | ---------- | ---------------- | --------------------------------------- |
+| System architecture         | Opus 4.6   | Anthropic        | Deep reasoning required                 |
+| Security review             | Opus 4.6   | Anthropic        | Critical decisions need premium quality |
+| Algorithm optimization      | Opus 4.6   | Anthropic        | Complex analysis worth the quota        |
+| API endpoint implementation | Sonnet 4.5 | Z.ai GLM-4.7     | Execution work, saves quota             |
+| Refactoring functions       | Sonnet 4.5 | Z.ai GLM-4.7     | Pattern matching, good enough           |
+| Writing unit tests          | Sonnet 4.5 | Z.ai GLM-4.7     | Formulaic, preserves limits             |
+| Quick file operations       | Haiku 4.5  | Z.ai GLM-4.5-Air | Fast, offloads from Claude              |
+| Code analysis               | Haiku 4.5  | Z.ai GLM-4.5-Air | Efficient scanning                      |
 
 The proxy handles routing automatically - you just pick the model that matches your task.
 
@@ -73,6 +75,7 @@ The proxy handles routing automatically - you just pick the model that matches y
 ### 5-Minute Setup
 
 1. **Clone and install:**
+
    ```bash
    git clone https://github.com/pbuchman/claude-proxy.git
    cd claude-proxy
@@ -80,6 +83,7 @@ The proxy handles routing automatically - you just pick the model that matches y
    ```
 
 2. **Configure:**
+
    ```bash
    cp .env.example .env
    # Edit .env and add your Z.ai API key:
@@ -87,6 +91,7 @@ The proxy handles routing automatically - you just pick the model that matches y
    ```
 
 3. **Start the proxy:**
+
    ```bash
    # Development (hot reload)
    pnpm dev
@@ -96,6 +101,7 @@ The proxy handles routing automatically - you just pick the model that matches y
    ```
 
 4. **Point Claude Code to proxy:**
+
    ```bash
    # Add to ~/.zshrc or ~/.bashrc:
    export ANTHROPIC_BASE_URL=http://localhost:3001
@@ -123,6 +129,7 @@ Haiku requires explicit model remapping because Z.ai doesn't recognize Claude mo
 Responses are Server-Sent Events (SSE). The proxy forwards chunks to the client in real-time while parsing token usage in parallel.
 
 Token usage location differs by backend:
+
 - **Anthropic** puts `input_tokens` + cache tokens in `message_start`, `output_tokens` in `message_delta`
 - **Z.ai** puts all tokens in `message_delta` (`message_start` contains zeros)
 
@@ -137,11 +144,22 @@ When you switch between backends mid-conversation (e.g. Sonnet on Z.ai, then Opu
 Logging is split between file and console:
 
 **JSONL file** (`logs/requests.jsonl`) - usage metrics only:
+
 ```json
-{"ts":"2026-02-07T10:30:00.000Z","model":"claude-sonnet-4-5","backend":"zai","input_tokens":1250,"output_tokens":890,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"status":"success"}
+{
+  "ts": "2026-02-07T10:30:00.000Z",
+  "model": "claude-sonnet-4-5",
+  "backend": "zai",
+  "input_tokens": 1250,
+  "output_tokens": 890,
+  "cache_creation_input_tokens": 0,
+  "cache_read_input_tokens": 0,
+  "status": "success"
+}
 ```
 
 **Console** (pino) - full operational context:
+
 ```
 [sonnet|zai] 1.3k→890     3421ms  "Write hello world in Python"
 ```
@@ -184,26 +202,26 @@ Only `ZAI_API_KEY` is required. Everything else has sensible defaults.
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `pnpm dev` | Start with hot reload |
-| `pnpm build` | Build TypeScript to `dist/` |
-| `pnpm start` | Run production build |
-| `pnpm check` | **Full pipeline**: typecheck → lint → format → build → test |
-| `pnpm test` | Run test suite |
-| `pnpm test:watch` | Run tests in watch mode |
-| `pnpm typecheck` | Type checking without build |
-| `pnpm lint` | ESLint check (`pnpm lint:fix` to auto-fix) |
-| `pnpm format` | Prettier format (`pnpm format:check` to verify) |
-| `pnpm stats` | View CLI statistics |
+| Command           | Description                                                 |
+| ----------------- | ----------------------------------------------------------- |
+| `pnpm dev`        | Start with hot reload                                       |
+| `pnpm build`      | Build TypeScript to `dist/`                                 |
+| `pnpm start`      | Run production build                                        |
+| `pnpm check`      | **Full pipeline**: typecheck → lint → format → build → test |
+| `pnpm test`       | Run test suite                                              |
+| `pnpm test:watch` | Run tests in watch mode                                     |
+| `pnpm typecheck`  | Type checking without build                                 |
+| `pnpm lint`       | ESLint check (`pnpm lint:fix` to auto-fix)                  |
+| `pnpm format`     | Prettier format (`pnpm format:check` to verify)             |
+| `pnpm stats`      | View CLI statistics                                         |
 
 ## Cost Breakdown
 
-| Subscription | Monthly Cost | Purpose |
-|--------------|--------------|---------|
-| **Claude Max x20** | $200 | Reasoning (Opus) |
+| Subscription             | Monthly Cost      | Purpose                                           |
+| ------------------------ | ----------------- | ------------------------------------------------- |
+| **Claude Max x20**       | $200              | Reasoning (Opus)                                  |
 | **Z.ai GLM Coding Plan** | $30 ($90/quarter) | Execution (Sonnet → GLM-4.7, Haiku → GLM-4.5-Air) |
-| **Total** | **$230** | Predictable cost, no overages |
+| **Total**                | **$230**          | Predictable cost, no overages                     |
 
 [Subscribe to Z.ai](https://z.ai/subscribe?ic=VXWLCPDLML) - GLM models for Sonnet/Haiku routing
 
@@ -234,16 +252,16 @@ curl -X POST http://localhost:3001/v1/messages \
 
 ## Module Structure
 
-| Module | Purpose |
-|--------|---------|
-| `index.ts` | Fastify server setup, route registration, request lifecycle |
-| `config.ts` | Environment variable loading with validation |
-| `router.ts` | Model &rarr; backend routing + model remapping |
-| `proxy.ts` | HTTP forwarding, SSE streaming, token extraction, thinking block stripping |
-| `logger.ts` | Console logging (pino) + JSONL usage file |
-| `metrics.ts` | Log aggregation, week boundary calculations |
-| `ui.ts` | Dashboard routes, static file serving, time-series aggregation |
-| `stats.ts` | CLI for viewing usage statistics |
+| Module       | Purpose                                                                    |
+| ------------ | -------------------------------------------------------------------------- |
+| `index.ts`   | Fastify server setup, route registration, request lifecycle                |
+| `config.ts`  | Environment variable loading with validation                               |
+| `router.ts`  | Model &rarr; backend routing + model remapping                             |
+| `proxy.ts`   | HTTP forwarding, SSE streaming, token extraction, thinking block stripping |
+| `logger.ts`  | Console logging (pino) + JSONL usage file                                  |
+| `metrics.ts` | Log aggregation, week boundary calculations                                |
+| `ui.ts`      | Dashboard routes, static file serving, time-series aggregation             |
+| `stats.ts`   | CLI for viewing usage statistics                                           |
 
 ## Security
 
@@ -257,6 +275,7 @@ curl -X POST http://localhost:3001/v1/messages \
 ## Troubleshooting
 
 **Proxy won't start:**
+
 ```bash
 # Check Z.ai API key is set
 grep ZAI_API_KEY .env
@@ -266,6 +285,7 @@ lsof -i :3001
 ```
 
 **Claude Code not routing through proxy:**
+
 ```bash
 # Verify env var is set
 echo $ANTHROPIC_BASE_URL
@@ -276,6 +296,7 @@ source ~/.zshrc
 ```
 
 **Routing going to wrong backend:**
+
 ```bash
 # Check live logs
 tail -f logs/requests.jsonl

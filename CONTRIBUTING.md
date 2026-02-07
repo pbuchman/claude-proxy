@@ -154,18 +154,22 @@ describe('yourModule', () => {
 
 ```markdown
 ## Description
+
 Brief description of what this PR does and why.
 
 ## Type of Change
+
 - [ ] Bug fix
 - [ ] New feature
 - [ ] Breaking change
 - [ ] Documentation update
 
 ## Testing
+
 How did you test this change?
 
 ## Checklist
+
 - [ ] Tests pass locally
 - [ ] Type check passes
 - [ ] Documentation updated
@@ -177,6 +181,7 @@ How did you test this change?
 ### Bug Reports
 
 Include:
+
 - **Description:** Clear description of the bug
 - **Steps to reproduce:** Minimal reproduction steps
 - **Expected behavior:** What should happen
@@ -187,6 +192,7 @@ Include:
 ### Feature Requests
 
 Include:
+
 - **Use case:** What problem would this solve?
 - **Proposed solution:** How should it work?
 - **Alternatives considered:** Other approaches you thought of
@@ -204,6 +210,7 @@ Include:
 ### When Adding Features
 
 Consider:
+
 - Does this align with the project's goal (strategic resource allocation)?
 - Does it add complexity without sufficient value?
 - Can it be configured rather than hardcoded?
