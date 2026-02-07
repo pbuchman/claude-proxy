@@ -53,6 +53,19 @@ Claude Code ──→ localhost:3001 ──→ claude-proxy
 
 **Savings:** $170-370/month by avoiding overages
 
+## GLM-4.7 vs Claude Sonnet 4.5: The Numbers
+
+The routing strategy is based on real benchmark data, not vibes:
+
+| Benchmark              | Claude Sonnet 4.5 | GLM-4.7   | Source                                                                 |
+| ---------------------- | ------------------ | --------- | ---------------------------------------------------------------------- |
+| SWE-bench Verified     | **77.2%**          | 73.8%     | [Z.ai docs](https://docs.z.ai/guides/llm/glm-4.7), [Caylent](https://caylent.com/blog/claude-sonnet-4-5-highest-scoring-claude-model-yet-on-swe-bench) |
+| LiveCodeBench v6       | 64.0%              | **84.9%** | [Z.ai docs](https://docs.z.ai/guides/llm/glm-4.7)                    |
+| Terminal Bench 2.0     | **42.8%**          | 41.0%     | [Z.ai docs](https://docs.z.ai/guides/llm/glm-4.7)                    |
+| τ²-Bench               | 87.2%              | **87.4%** | [HuggingFace](https://huggingface.co/zai-org/GLM-4.7)                 |
+
+GLM-4.7 wins on live coding and agent benchmarks. Sonnet leads on SWE-bench Verified by 3.4 points. For execution tasks (implementing endpoints, writing tests, refactoring), that gap is negligible. Complex reasoning stays on Opus via Anthropic.
+
 ## When to Use Which Model
 
 | Task Type                   | Model      | Routed To        | Why                                     |
@@ -60,8 +73,8 @@ Claude Code ──→ localhost:3001 ──→ claude-proxy
 | System architecture         | Opus 4.6   | Anthropic        | Deep reasoning required                 |
 | Security review             | Opus 4.6   | Anthropic        | Critical decisions need premium quality |
 | Algorithm optimization      | Opus 4.6   | Anthropic        | Complex analysis worth the quota        |
-| API endpoint implementation | Sonnet 4.5 | Z.ai GLM-4.7     | Execution work, saves quota             |
-| Refactoring functions       | Sonnet 4.5 | Z.ai GLM-4.7     | Pattern matching, good enough           |
+| API endpoint implementation | Sonnet 4.5 | Z.ai GLM-4.7     | 84.9% LiveCodeBench, saves quota        |
+| Refactoring functions       | Sonnet 4.5 | Z.ai GLM-4.7     | 73.8% SWE-bench, 3.4pt gap acceptable  |
 | Writing unit tests          | Sonnet 4.5 | Z.ai GLM-4.7     | Formulaic, preserves limits             |
 | Quick file operations       | Haiku 4.5  | Z.ai GLM-4.5-Air | Fast, offloads from Claude              |
 | Code analysis               | Haiku 4.5  | Z.ai GLM-4.5-Air | Efficient scanning                      |
@@ -223,8 +236,6 @@ Only `ZAI_API_KEY` is required. Everything else has sensible defaults.
 | **Z.ai GLM Coding Plan** | $30 ($90/quarter) | Execution (Sonnet → GLM-4.7, Haiku → GLM-4.5-Air) |
 | **Total**                | **$230**          | Predictable cost, no overages                     |
 
-[Subscribe to Z.ai](https://z.ai/subscribe?ic=VXWLCPDLML) - GLM models for Sonnet/Haiku routing
-
 ## Testing
 
 ```bash
@@ -315,8 +326,6 @@ This happens when switching backends mid-conversation. The proxy strips thinking
 - **Claude Max users hitting rate limits** - Avoid expensive overages
 - **High-volume developers** - Strategic delegation for continuous productivity
 - **Teams managing subscription costs** - Predictable monthly budget
-
-Get started with [Z.ai](https://z.ai/subscribe?ic=VXWLCPDLML) to unlock Sonnet/Haiku routing.
 
 ## Not For You If
 
