@@ -6,576 +6,313 @@
   <title>Claude Proxy Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: #0f172a;
       color: #e2e8f0;
-      padding: 2rem;
-    }
-
-    .container {
-      max-width: 1400px;
-      margin: 0 auto;
-    }
-
-    h1 {
-      font-size: 2rem;
-      margin-bottom: 0.5rem;
-      color: #f1f5f9;
-    }
-
-    .subtitle {
-      color: #94a3b8;
-      margin-bottom: 2rem;
-    }
-
-    .summary-cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 1rem;
-      margin-bottom: 2rem;
-    }
-
-    .card {
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 8px;
       padding: 1.5rem;
     }
+    .container { max-width: 1400px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; color: #f1f5f9; margin-bottom: 1rem; display: inline-block; }
 
-    .card-title {
-      font-size: 0.875rem;
+    .tabs {
+      display: inline-flex;
+      gap: 0;
+      margin-left: 1.5rem;
+      vertical-align: middle;
+    }
+    .tab {
+      padding: 0.4rem 1.2rem;
+      border: 1px solid #334155;
+      background: transparent;
       color: #94a3b8;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 0.5rem;
-    }
-
-    .card-value {
-      font-size: 2rem;
-      font-weight: 600;
-      color: #f1f5f9;
-      margin-bottom: 0.5rem;
-    }
-
-    .card-breakdown {
+      cursor: pointer;
       font-size: 0.875rem;
-      color: #cbd5e1;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .tab:first-child { border-radius: 6px 0 0 6px; }
+    .tab:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+    .tab.active {
+      background: #334155;
+      color: #f1f5f9;
+      border-color: #475569;
     }
 
-    .card-breakdown span {
-      display: block;
-      margin-top: 0.25rem;
-    }
+    .row { display: grid; gap: 1rem; margin-bottom: 1rem; }
+    .row-2 { grid-template-columns: 1fr 1fr; }
+    .row-1 { grid-template-columns: 1fr; }
 
-    .backend-anthropic {
-      color: #60a5fa;
-    }
-
-    .backend-zai {
-      color: #f87171;
-    }
-
-    .charts {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
-      gap: 2rem;
-      margin-bottom: 2rem;
-    }
-
-    .chart-container {
+    .chart-card {
       background: #1e293b;
       border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 1.5rem;
-    }
-
-    .chart-title {
-      font-size: 1.25rem;
-      margin-bottom: 1rem;
-      color: #f1f5f9;
-    }
-
-    .chart-wrapper {
-      position: relative;
-      height: 300px;
-    }
-
-    .chart-wrapper.pie {
-      height: 250px;
-    }
-
-    .loading {
-      text-align: center;
-      padding: 3rem;
-      color: #94a3b8;
-    }
-
-    .error {
-      background: #991b1b;
-      border: 1px solid #dc2626;
       border-radius: 8px;
       padding: 1rem;
-      margin-bottom: 1rem;
-      color: #fecaca;
     }
+    .chart-card h3 {
+      font-size: 0.9rem;
+      color: #94a3b8;
+      margin-bottom: 0.75rem;
+      font-weight: 500;
+    }
+    .chart-wrap { position: relative; height: 220px; }
 
-    .breakdown-container {
+    .bar-wrap {
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 8px;
-      padding: 1.5rem;
-      margin-bottom: 2rem;
+      padding: 1rem;
     }
-
-    .breakdown-title {
-      font-size: 1.25rem;
-      margin-bottom: 1rem;
-      color: #f1f5f9;
+    .bar-wrap h3 {
+      font-size: 0.9rem;
+      color: #94a3b8;
+      margin-bottom: 0.75rem;
+      font-weight: 500;
     }
-
     .breakdown-bar {
       display: flex;
-      height: 60px;
-      border-radius: 8px;
+      height: 40px;
+      border-radius: 6px;
       overflow: hidden;
-      margin-bottom: 1rem;
       background: #0f172a;
+      margin-bottom: 0.5rem;
     }
-
-    .breakdown-segment {
+    .seg {
       height: 100%;
-      transition: width 0.3s ease;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.875rem;
+      font-size: 0.75rem;
       font-weight: 600;
       color: white;
       text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+      transition: width 0.3s;
     }
-
-    .breakdown-segment:first-child {
-      border-top-left-radius: 8px;
-      border-bottom-left-radius: 8px;
-    }
-
-    .breakdown-segment:last-child {
-      border-top-right-radius: 8px;
-      border-bottom-right-radius: 8px;
-    }
-
-    .breakdown-legend {
+    .legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 1.5rem;
-      justify-content: center;
+      gap: 1rem;
     }
-
     .legend-item {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-    }
-
-    .legend-color {
-      width: 16px;
-      height: 16px;
-      border-radius: 4px;
-    }
-
-    .legend-label {
-      font-size: 0.875rem;
+      gap: 0.4rem;
+      font-size: 0.8rem;
       color: #cbd5e1;
+    }
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+    .no-data {
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #475569;
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 900px) {
+      .row-2 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Claude Proxy Dashboard</h1>
-    <p class="subtitle">Token usage and request metrics</p>
-
-    <div id="error-container"></div>
-
-    <div class="summary-cards">
-      <div class="card">
-        <div class="card-title">Today</div>
-        <div class="card-value" id="today-requests">-</div>
-        <div class="card-breakdown">
-          <span id="today-tokens">- tokens</span>
-          <span class="backend-anthropic" id="today-anthropic">Anthropic: -</span>
-          <span class="backend-zai" id="today-zai">Z.ai: -</span>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">This Week</div>
-        <div class="card-value" id="week-requests">-</div>
-        <div class="card-breakdown">
-          <span id="week-tokens">- tokens</span>
-          <span class="backend-anthropic" id="week-anthropic">Anthropic: -</span>
-          <span class="backend-zai" id="week-zai">Z.ai: -</span>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Total</div>
-        <div class="card-value" id="total-requests">-</div>
-        <div class="card-breakdown">
-          <span>All time requests</span>
-        </div>
-      </div>
+    <h1>Claude Proxy</h1>
+    <div class="tabs">
+      <button class="tab active" data-period="24h">24h</button>
+      <button class="tab" data-period="week">Week</button>
     </div>
 
-    <div class="breakdown-container">
-      <div class="breakdown-title">Last 24 Hours Token Breakdown</div>
-      <div class="breakdown-bar" id="breakdown-bar">
-        <div class="breakdown-segment" id="input-segment"></div>
-        <div class="breakdown-segment" id="output-segment"></div>
-        <div class="breakdown-segment" id="cache-creation-segment"></div>
-        <div class="breakdown-segment" id="cache-read-segment"></div>
-      </div>
-      <div class="breakdown-legend">
-        <div class="legend-item">
-          <span class="legend-color" style="background: #3b82f6;"></span>
-          <span class="legend-label" id="input-label">Input: -</span>
+    <div style="margin-top:1rem">
+      <!-- Row 1: Requests over time -->
+      <div class="row row-2">
+        <div class="chart-card">
+          <h3>Requests by Model</h3>
+          <div class="chart-wrap"><canvas id="reqByModel"></canvas></div>
         </div>
-        <div class="legend-item">
-          <span class="legend-color" style="background: #10b981;"></span>
-          <span class="legend-label" id="output-label">Output: -</span>
-        </div>
-        <div class="legend-item">
-          <span class="legend-color" style="background: #f59e0b;"></span>
-          <span class="legend-label" id="cache-creation-label">Cache Write: -</span>
-        </div>
-        <div class="legend-item">
-          <span class="legend-color" style="background: #8b5cf6;"></span>
-          <span class="legend-label" id="cache-read-label">Cache Read: -</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="breakdown-container">
-      <div class="breakdown-title">Last 24 Hours Requests by Model</div>
-      <div class="breakdown-bar" id="model-requests-bar"></div>
-      <div class="breakdown-legend" id="model-requests-legend"></div>
-    </div>
-
-    <div class="breakdown-container">
-      <div class="breakdown-title">Last 24 Hours Input Tokens by Model</div>
-      <div class="breakdown-bar" id="model-input-bar"></div>
-      <div class="breakdown-legend" id="model-input-legend"></div>
-    </div>
-
-    <div class="breakdown-container">
-      <div class="breakdown-title">Last 24 Hours Output Tokens by Model</div>
-      <div class="breakdown-bar" id="model-output-bar"></div>
-      <div class="breakdown-legend" id="model-output-legend"></div>
-    </div>
-
-    <div class="charts">
-      <div class="chart-container">
-        <div class="chart-title">Daily Usage (Last 14 Days)</div>
-        <div class="chart-wrapper">
-          <canvas id="dailyChart"></canvas>
+        <div class="chart-card">
+          <h3>Requests by Provider</h3>
+          <div class="chart-wrap"><canvas id="reqByProvider"></canvas></div>
         </div>
       </div>
 
-      <div class="chart-container">
-        <div class="chart-title">Weekly Usage (Last 8 Weeks)</div>
-        <div class="chart-wrapper">
-          <canvas id="weeklyChart"></canvas>
+      <!-- Row 2: Requests breakdown bar -->
+      <div class="row row-1">
+        <div class="bar-wrap">
+          <h3>Requests by Model</h3>
+          <div class="breakdown-bar" id="reqModelBar"></div>
+          <div class="legend" id="reqModelLegend"></div>
         </div>
       </div>
 
-      <div class="chart-container">
-        <div class="chart-title">Backend Distribution (This Week)</div>
-        <div class="chart-wrapper pie">
-          <canvas id="distributionChart"></canvas>
+      <!-- Row 3: Tokens over time -->
+      <div class="row row-2">
+        <div class="chart-card">
+          <h3>Input Tokens by Provider</h3>
+          <div class="chart-wrap"><canvas id="inputByProvider"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>Output Tokens by Provider</h3>
+          <div class="chart-wrap"><canvas id="outputByProvider"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Row 4: Output tokens breakdown bar -->
+      <div class="row row-1">
+        <div class="bar-wrap">
+          <h3>Output Tokens by Model</h3>
+          <div class="breakdown-bar" id="outModelBar"></div>
+          <div class="legend" id="outModelLegend"></div>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    const COLORS = {
-      anthropicInput: '#3b82f6',
-      anthropicOutput: '#60a5fa',
-      zaiInput: '#dc2626',
-      zaiOutput: '#f87171',
+    const MODEL_COLORS = { sonnet: '#10b981', opus: '#a78bfa', haiku: '#f59e0b' };
+    const PROVIDER_COLORS = { ant: '#3b82f6', zai: '#ef4444' };
+    const PROVIDER_LABELS = { ant: 'Anthropic', zai: 'Z.ai' };
+
+    const charts = {};
+    let currentPeriod = '24h';
+
+    function fmt(n) {
+      if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return n.toLocaleString();
+    }
+
+    const chartDefaults = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          labels: { color: '#94a3b8', boxWidth: 12, padding: 12, font: { size: 11 } },
+          onClick(e, legendItem, legend) {
+            const idx = legendItem.datasetIndex;
+            const ci = legend.chart;
+            ci.getDatasetMeta(idx).hidden = !ci.getDatasetMeta(idx).hidden;
+            ci.update();
+          }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ctx.dataset.label + ': ' + fmt(ctx.parsed.y)
+          }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          ticks: { color: '#64748b', font: { size: 10 } },
+          grid: { color: '#1e293b' }
+        },
+        y: {
+          stacked: true,
+          ticks: { color: '#64748b', font: { size: 10 }, callback: v => fmt(v) },
+          grid: { color: '#1e293b' }
+        }
+      }
     };
 
-    let charts = {};
-
-    function formatNumber(num) {
-      if (num >= 1_000_000) {
-        return (num / 1_000_000).toFixed(1) + 'M';
-      } else if (num >= 1_000) {
-        return (num / 1_000).toFixed(1) + 'K';
-      }
-      return num.toLocaleString();
-    }
-
-    function showError(message) {
-      const container = document.getElementById('error-container');
-      container.innerHTML = `<div class="error">${message}</div>`;
-    }
-
-    function updateSummaryCards(summary) {
-      const todayTotal = summary.today.backends.anthropic.total_tokens + summary.today.backends.zai.total_tokens;
-      const weekTotal = summary.thisWeek.backends.anthropic.total_tokens + summary.thisWeek.backends.zai.total_tokens;
-
-      document.getElementById('today-requests').textContent = summary.today.requests;
-      document.getElementById('today-tokens').textContent = formatNumber(todayTotal) + ' tokens';
-      document.getElementById('today-anthropic').textContent = 'Anthropic: ' + formatNumber(summary.today.backends.anthropic.total_tokens);
-      document.getElementById('today-zai').textContent = 'Z.ai: ' + formatNumber(summary.today.backends.zai.total_tokens);
-
-      document.getElementById('week-requests').textContent = summary.thisWeek.requests;
-      document.getElementById('week-tokens').textContent = formatNumber(weekTotal) + ' tokens';
-      document.getElementById('week-anthropic').textContent = 'Anthropic: ' + formatNumber(summary.thisWeek.backends.anthropic.total_tokens);
-      document.getElementById('week-zai').textContent = 'Z.ai: ' + formatNumber(summary.thisWeek.backends.zai.total_tokens);
-
-      document.getElementById('total-requests').textContent = summary.totalRequests.toLocaleString();
-    }
-
-    function createStackedBarChart(canvasId, data, labelKey) {
-      const ctx = document.getElementById(canvasId);
-
-      if (charts[canvasId]) {
-        charts[canvasId].destroy();
-      }
-
-      charts[canvasId] = new Chart(ctx, {
+    function makeBarChart(id, datasets, labels) {
+      if (charts[id]) charts[id].destroy();
+      charts[id] = new Chart(document.getElementById(id), {
         type: 'bar',
-        data: {
-          labels: data.map(d => d[labelKey]),
-          datasets: [
-            {
-              label: 'Anthropic Input',
-              data: data.map(d => d.backends.anthropic.input_tokens),
-              backgroundColor: COLORS.anthropicInput,
-              stack: 'anthropic',
-            },
-            {
-              label: 'Anthropic Output',
-              data: data.map(d => d.backends.anthropic.output_tokens),
-              backgroundColor: COLORS.anthropicOutput,
-              stack: 'anthropic',
-            },
-            {
-              label: 'Z.ai Input',
-              data: data.map(d => d.backends.zai.input_tokens),
-              backgroundColor: COLORS.zaiInput,
-              stack: 'zai',
-            },
-            {
-              label: 'Z.ai Output',
-              data: data.map(d => d.backends.zai.output_tokens),
-              backgroundColor: COLORS.zaiOutput,
-              stack: 'zai',
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              labels: { color: '#e2e8f0' }
-            },
-            tooltip: {
-              callbacks: {
-                label: function(context) {
-                  return context.dataset.label + ': ' + formatNumber(context.parsed.y);
-                }
-              }
-            }
-          },
-          scales: {
-            x: {
-              stacked: true,
-              ticks: { color: '#94a3b8' },
-              grid: { color: '#334155' }
-            },
-            y: {
-              stacked: true,
-              ticks: {
-                color: '#94a3b8',
-                callback: function(value) {
-                  return formatNumber(value);
-                }
-              },
-              grid: { color: '#334155' }
-            }
-          }
-        }
+        data: { labels, datasets },
+        options: chartDefaults,
       });
     }
 
-    function updateDailyChart(data) {
-      createStackedBarChart('dailyChart', data.days, 'label');
-    }
-
-    function updateWeeklyChart(data) {
-      createStackedBarChart('weeklyChart', data.weeks, 'label');
-    }
-
-    function updateDistributionChart(data) {
-      const ctx = document.getElementById('distributionChart');
-
-      if (charts['distributionChart']) {
-        charts['distributionChart'].destroy();
-      }
-
-      charts['distributionChart'] = new Chart(ctx, {
-        type: 'pie',
-        data: {
-          labels: ['Anthropic', 'Z.ai'],
-          datasets: [{
-            data: [data.anthropic.tokens, data.zai.tokens],
-            backgroundColor: [COLORS.anthropicInput, COLORS.zaiInput],
-          }],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              labels: { color: '#e2e8f0' }
-            },
-            tooltip: {
-              callbacks: {
-                label: function(context) {
-                  const label = context.label || '';
-                  const value = formatNumber(context.parsed);
-                  const percentage = data[label.toLowerCase()].percentage.toFixed(1);
-                  return `${label}: ${value} (${percentage}%)`;
-                }
-              }
-            }
-          }
-        }
-      });
-    }
-
-    function updateBreakdownBar(data) {
-      const inputSeg = document.getElementById('input-segment');
-      const outputSeg = document.getElementById('output-segment');
-      const cacheCreateSeg = document.getElementById('cache-creation-segment');
-      const cacheReadSeg = document.getElementById('cache-read-segment');
-
-      const inputLabel = document.getElementById('input-label');
-      const outputLabel = document.getElementById('output-label');
-      const cacheCreateLabel = document.getElementById('cache-creation-label');
-      const cacheReadLabel = document.getElementById('cache-read-label');
-
-      // Set widths
-      inputSeg.style.width = data.input_percentage + '%';
-      inputSeg.style.background = '#3b82f6';
-      outputSeg.style.width = data.output_percentage + '%';
-      outputSeg.style.background = '#10b981';
-      cacheCreateSeg.style.width = data.cache_creation_percentage + '%';
-      cacheCreateSeg.style.background = '#f59e0b';
-      cacheReadSeg.style.width = data.cache_read_percentage + '%';
-      cacheReadSeg.style.background = '#8b5cf6';
-
-      // Set labels
-      inputLabel.textContent = `Input: ${formatNumber(data.input_tokens)} (${data.input_percentage.toFixed(1)}%)`;
-      outputLabel.textContent = `Output: ${formatNumber(data.output_tokens)} (${data.output_percentage.toFixed(1)}%)`;
-      cacheCreateLabel.textContent = `Cache Write: ${formatNumber(data.cache_creation_tokens)} (${data.cache_creation_percentage.toFixed(1)}%)`;
-      cacheReadLabel.textContent = `Cache Read: ${formatNumber(data.cache_read_tokens)} (${data.cache_read_percentage.toFixed(1)}%)`;
-
-      // Add text inside segments if wide enough
-      if (data.input_percentage > 10) {
-        inputSeg.textContent = formatNumber(data.input_tokens);
-      }
-      if (data.output_percentage > 10) {
-        outputSeg.textContent = formatNumber(data.output_tokens);
-      }
-      if (data.cache_creation_percentage > 10) {
-        cacheCreateSeg.textContent = formatNumber(data.cache_creation_tokens);
-      }
-      if (data.cache_read_percentage > 10) {
-        cacheReadSeg.textContent = formatNumber(data.cache_read_tokens);
-      }
-    }
-
-    const MODEL_COLORS = {
-      sonnet: '#10b981',
-      opus: '#a78bfa',
-      haiku: '#f59e0b',
-      other: '#64748b',
-    };
-
-    const MODEL_ORDER = ['sonnet', 'opus', 'haiku', 'other'];
-
-    function renderModelBar(barId, legendId, models, valueKey) {
+    function renderBreakdown(barId, legendId, entries, colors) {
       const bar = document.getElementById(barId);
       const legend = document.getElementById(legendId);
+      const total = entries.reduce((s, e) => s + e.value, 0);
 
-      const entries = MODEL_ORDER
-        .filter(m => models[m] && models[m][valueKey] > 0)
-        .map(m => ({ name: m, value: models[m][valueKey] }));
-
-      const total = entries.reduce((sum, e) => sum + e.value, 0);
       if (total === 0) {
-        bar.innerHTML = '<div style="width:100%;display:flex;align-items:center;justify-content:center;color:#64748b">No data</div>';
+        bar.innerHTML = '<div class="no-data">No data</div>';
         legend.innerHTML = '';
         return;
       }
 
-      bar.innerHTML = entries.map(e => {
+      bar.innerHTML = entries.filter(e => e.value > 0).map(e => {
         const pct = (e.value / total) * 100;
-        const label = pct > 10 ? formatNumber(e.value) : '';
-        return `<div class="breakdown-segment" style="width:${pct}%;background:${MODEL_COLORS[e.name]}">${label}</div>`;
+        return `<div class="seg" style="width:${pct}%;background:${colors[e.key]}">${pct > 8 ? fmt(e.value) : ''}</div>`;
       }).join('');
 
-      legend.innerHTML = entries.map(e => {
+      legend.innerHTML = entries.filter(e => e.value > 0).map(e => {
         const pct = ((e.value / total) * 100).toFixed(1);
-        return `<div class="legend-item">
-          <span class="legend-color" style="background:${MODEL_COLORS[e.name]}"></span>
-          <span class="legend-label">${e.name}: ${formatNumber(e.value)} (${pct}%)</span>
-        </div>`;
+        return `<div class="legend-item"><span class="legend-dot" style="background:${colors[e.key]}"></span>${e.label}: ${fmt(e.value)} (${pct}%)</div>`;
       }).join('');
     }
 
-    function updateModelBreakdowns(data) {
-      const models = data.models;
-      renderModelBar('model-requests-bar', 'model-requests-legend', models, 'requests');
-      renderModelBar('model-input-bar', 'model-input-legend', models, 'input_tokens');
-      renderModelBar('model-output-bar', 'model-output-legend', models, 'output_tokens');
+    function renderAll(data) {
+      const { labels, byModel, byProvider, totals } = data;
+
+      // Row 1 left: Requests by Model (time series)
+      makeBarChart('reqByModel', [
+        { label: 'Sonnet', data: byModel.sonnet.requests, backgroundColor: MODEL_COLORS.sonnet, stack: 's' },
+        { label: 'Opus', data: byModel.opus.requests, backgroundColor: MODEL_COLORS.opus, stack: 's' },
+        { label: 'Haiku', data: byModel.haiku.requests, backgroundColor: MODEL_COLORS.haiku, stack: 's' },
+      ], labels);
+
+      // Row 1 right: Requests by Provider (time series)
+      makeBarChart('reqByProvider', [
+        { label: 'Anthropic', data: byProvider.ant.requests, backgroundColor: PROVIDER_COLORS.ant, stack: 's' },
+        { label: 'Z.ai', data: byProvider.zai.requests, backgroundColor: PROVIDER_COLORS.zai, stack: 's' },
+      ], labels);
+
+      // Row 2: Requests by Model (breakdown bar)
+      renderBreakdown('reqModelBar', 'reqModelLegend',
+        ['sonnet', 'opus', 'haiku'].map(m => ({ key: m, label: m, value: totals.byModel[m]?.requests || 0 })),
+        MODEL_COLORS
+      );
+
+      // Row 3 left: Input Tokens by Provider
+      makeBarChart('inputByProvider', [
+        { label: 'Anthropic', data: byProvider.ant.input_tokens, backgroundColor: PROVIDER_COLORS.ant, stack: 's' },
+        { label: 'Z.ai', data: byProvider.zai.input_tokens, backgroundColor: PROVIDER_COLORS.zai, stack: 's' },
+      ], labels);
+
+      // Row 3 right: Output Tokens by Provider
+      makeBarChart('outputByProvider', [
+        { label: 'Anthropic', data: byProvider.ant.output_tokens, backgroundColor: PROVIDER_COLORS.ant, stack: 's' },
+        { label: 'Z.ai', data: byProvider.zai.output_tokens, backgroundColor: PROVIDER_COLORS.zai, stack: 's' },
+      ], labels);
+
+      // Row 4: Output Tokens by Model (breakdown bar)
+      renderBreakdown('outModelBar', 'outModelLegend',
+        ['sonnet', 'opus', 'haiku'].map(m => ({ key: m, label: m, value: totals.byModel[m]?.output_tokens || 0 })),
+        MODEL_COLORS
+      );
     }
 
-    async function fetchAndUpdateCharts() {
+    async function load() {
       try {
-        const [summary, daily, weekly, distribution, last24h, byModel] = await Promise.all([
-          fetch('/api/stats/summary').then(r => r.json()),
-          fetch('/api/stats/daily?days=14').then(r => r.json()),
-          fetch('/api/stats/weekly?weeks=8').then(r => r.json()),
-          fetch('/api/stats/backend-distribution').then(r => r.json()),
-          fetch('/api/stats/last-24h').then(r => r.json()),
-          fetch('/api/stats/last-24h-by-model').then(r => r.json()),
-        ]);
-
-        updateSummaryCards(summary);
-        updateDailyChart(daily);
-        updateWeeklyChart(weekly);
-        updateDistributionChart(distribution);
-        updateBreakdownBar(last24h);
-        updateModelBreakdowns(byModel);
-      } catch (error) {
-        showError('Failed to fetch stats: ' + error.message);
+        const res = await fetch(`/api/stats/timeseries?period=${currentPeriod}`);
+        const data = await res.json();
+        renderAll(data);
+      } catch (e) {
+        console.error('Failed to load stats', e);
       }
     }
 
-    fetchAndUpdateCharts();
-    setInterval(fetchAndUpdateCharts, 30000);
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        currentPeriod = btn.dataset.period;
+        load();
+      });
+    });
+
+    load();
+    setInterval(load, 30000);
   </script>
 </body>
 </html>

@@ -3,12 +3,34 @@
   "version": "1.0.0",
   "description": "API proxy for routing Claude requests by model to different backends",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/piotrbuchman/claude-proxy"
+  },
+  "license": "MIT",
+  "keywords": [
+    "claude",
+    "proxy",
+    "api",
+    "anthropic",
+    "routing",
+    "analytics",
+    "z.ai",
+    "llm",
+    "claude-code"
+  ],
+  "author": "Piotr Buchman",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "nodemon --signal SIGTERM --watch src --ext ts --exec 'tsx src/index.ts'",
     "build": "tsc",
     "start": "node dist/index.js",
     "stats": "tsx src/stats.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@fastify/static": "^9.0.0",
@@ -22,6 +44,7 @@
     "@types/node": "^22.0.0",
     "nodemon": "^3.1.11",
     "tsx": "^4.19.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^4.0.18"
   }
 }

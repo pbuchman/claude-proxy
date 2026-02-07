@@ -149,13 +149,13 @@ pnpm dev
 curl -X POST http://localhost:3001/v1/messages \
   -H "x-api-key: sk-ant-xxx" \
   -H "content-type: application/json" \
-  -d '{"model":"claude-sonnet-4-20250514","max_tokens":100,"messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"claude-sonnet-4-5","max_tokens":100,"messages":[{"role":"user","content":"Hello"}]}'
 
 # Test Opus routing (should use Anthropic + original key)
 curl -X POST http://localhost:3001/v1/messages \
   -H "x-api-key: sk-ant-xxx" \
   -H "content-type: application/json" \
-  -d '{"model":"claude-opus-4-5-20251101","max_tokens":100,"messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"claude-opus-4-6","max_tokens":100,"messages":[{"role":"user","content":"Hello"}]}'
 
 # Check logs
 tail -f logs/requests.jsonl

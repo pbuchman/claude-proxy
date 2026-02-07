@@ -39,7 +39,7 @@ export interface SummaryStats {
   totalRequests: number;
 }
 
-function getWeekStart(date: Date, startDay: number, startHour: number): Date {
+export function getWeekStart(date: Date, startDay: number, startHour: number): Date {
   const d = new Date(date);
   const currentDay = d.getDay();
   const currentHour = d.getHours();
