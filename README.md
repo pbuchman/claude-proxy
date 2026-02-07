@@ -57,12 +57,12 @@ Claude Code ──→ localhost:3001 ──→ claude-proxy
 
 The routing strategy is based on real benchmark data, not vibes:
 
-| Benchmark              | Claude Sonnet 4.5 | GLM-4.7   | Source                                                                 |
-| ---------------------- | ------------------ | --------- | ---------------------------------------------------------------------- |
-| SWE-bench Verified     | **77.2%**          | 73.8%     | [Z.ai docs](https://docs.z.ai/guides/llm/glm-4.7), [Caylent](https://caylent.com/blog/claude-sonnet-4-5-highest-scoring-claude-model-yet-on-swe-bench) |
-| LiveCodeBench v6       | 64.0%              | **84.9%** | [Z.ai docs](https://docs.z.ai/guides/llm/glm-4.7)                    |
-| Terminal Bench 2.0     | **42.8%**          | 41.0%     | [Z.ai docs](https://docs.z.ai/guides/llm/glm-4.7)                    |
-| τ²-Bench               | 87.2%              | **87.4%** | [HuggingFace](https://huggingface.co/zai-org/GLM-4.7)                 |
+| Benchmark          | Claude Sonnet 4.5 | GLM-4.7   | Source                                                                                                                                                 |
+| ------------------ | ----------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SWE-bench Verified | **77.2%**         | 73.8%     | [Z.ai docs](https://docs.z.ai/guides/llm/glm-4.7), [Caylent](https://caylent.com/blog/claude-sonnet-4-5-highest-scoring-claude-model-yet-on-swe-bench) |
+| LiveCodeBench v6   | 64.0%             | **84.9%** | [Z.ai docs](https://docs.z.ai/guides/llm/glm-4.7)                                                                                                      |
+| Terminal Bench 2.0 | **42.8%**         | 41.0%     | [Z.ai docs](https://docs.z.ai/guides/llm/glm-4.7)                                                                                                      |
+| τ²-Bench           | 87.2%             | **87.4%** | [HuggingFace](https://huggingface.co/zai-org/GLM-4.7)                                                                                                  |
 
 GLM-4.7 wins on live coding and agent benchmarks. Sonnet leads on SWE-bench Verified by 3.4 points. For execution tasks (implementing endpoints, writing tests, refactoring), that gap is negligible. Complex reasoning stays on Opus via Anthropic.
 
@@ -74,7 +74,7 @@ GLM-4.7 wins on live coding and agent benchmarks. Sonnet leads on SWE-bench Veri
 | Security review             | Opus 4.6   | Anthropic        | Critical decisions need premium quality |
 | Algorithm optimization      | Opus 4.6   | Anthropic        | Complex analysis worth the quota        |
 | API endpoint implementation | Sonnet 4.5 | Z.ai GLM-4.7     | 84.9% LiveCodeBench, saves quota        |
-| Refactoring functions       | Sonnet 4.5 | Z.ai GLM-4.7     | 73.8% SWE-bench, 3.4pt gap acceptable  |
+| Refactoring functions       | Sonnet 4.5 | Z.ai GLM-4.7     | 73.8% SWE-bench, 3.4pt gap acceptable   |
 | Writing unit tests          | Sonnet 4.5 | Z.ai GLM-4.7     | Formulaic, preserves limits             |
 | Quick file operations       | Haiku 4.5  | Z.ai GLM-4.5-Air | Fast, offloads from Claude              |
 | Code analysis               | Haiku 4.5  | Z.ai GLM-4.5-Air | Efficient scanning                      |
@@ -113,6 +113,8 @@ The proxy handles routing automatically - you just pick the model that matches y
    pnpm build && pnpm start
    ```
 
+   The proxy starts on `http://localhost:3001`. Open the dashboard at `http://localhost:3001/ui` to monitor routing and usage.
+
 4. **Point Claude Code to proxy:**
 
    ```bash
@@ -121,6 +123,9 @@ The proxy handles routing automatically - you just pick the model that matches y
    ```
 
 5. **Monitor routing:**
+
+   Open the dashboard to track requests, token usage, and routing decisions in real-time:
+
    ```bash
    open http://localhost:3001/ui
    ```
@@ -184,9 +189,11 @@ Console output includes latency, prompt snippets, and masked API keys (Anthropic
 Access at `http://localhost:3001/ui`
 
 - **Current week requests**: Z.ai vs Claude breakdown
+- **3-hour view**: 3-minute buckets for recent activity monitoring
 - **24-hour chart**: Hourly request distribution by model
 - **Weekly trends**: Custom week boundary (e.g., Thursday 22:00 start)
 - **Provider split**: Delegation strategy visualization
+- **Interactive filters**: Toggle models/providers to focus on specific metrics
 
 ## Configuration
 

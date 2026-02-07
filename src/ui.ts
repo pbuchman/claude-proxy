@@ -54,7 +54,7 @@ export function registerUiRoutes(fastify: FastifyInstance) {
 
   fastify.get('/api/stats/timeseries', async (request, _reply) => {
     const query = request.query as { period?: string };
-    const period = query.period === 'week' ? 'week' : '24h';
+    const period = query.period === 'week' ? 'week' : query.period === '3h' ? '3h' : '24h';
     const logs = readLogs();
     const now = new Date();
 
@@ -65,7 +65,19 @@ export function registerUiRoutes(fastify: FastifyInstance) {
     }
     const buckets: Bucket[] = [];
 
-    if (period === '24h') {
+    if (period === '3h') {
+      for (let i = 59; i >= 0; i--) {
+        const start = new Date(now);
+        start.setSeconds(0, 0);
+        start.setMinutes(Math.floor(now.getMinutes() / 3) * 3 - i * 3);
+        const end = new Date(start.getTime() + 3 * 60 * 1000);
+        buckets.push({
+          start,
+          end,
+          label: `${start.getHours().toString().padStart(2, '0')}:${start.getMinutes().toString().padStart(2, '0')}`,
+        });
+      }
+    } else if (period === '24h') {
       for (let i = 23; i >= 0; i--) {
         const start = new Date(now);
         start.setMinutes(0, 0, 0);
@@ -134,7 +146,8 @@ export function registerUiRoutes(fastify: FastifyInstance) {
       totalsByProvider[provider].requests++;
       totalsByProvider[provider].input_tokens += log.input_tokens || 0;
       totalsByProvider[provider].output_tokens += log.output_tokens || 0;
-      totalsByProvider[provider].cache_creation_input_tokens += log.cache_creation_input_tokens || 0;
+      totalsByProvider[provider].cache_creation_input_tokens +=
+        log.cache_creation_input_tokens || 0;
       totalsByProvider[provider].cache_read_input_tokens += log.cache_read_input_tokens || 0;
     }
 
