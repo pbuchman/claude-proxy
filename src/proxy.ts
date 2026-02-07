@@ -86,6 +86,18 @@ export async function proxyRequest(
 
       let detail = '';
       try { detail = JSON.parse(errorBody)?.error?.message || errorBody.slice(0, 200); } catch { detail = errorBody.slice(0, 200); }
+
+      logger.error(
+        {
+          backend: backend.name,
+          url: upstreamUrl,
+          status: upstreamResponse.status,
+          model: body?.model,
+          error: detail,
+        },
+        'Upstream request failed'
+      );
+
       throw new Error(`${upstreamResponse.status}: ${detail}`);
     }
 

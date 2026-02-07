@@ -51,14 +51,21 @@ fastify.all('/v1/*', async (request, reply) => {
 
   if (!hasAuth(headers)) {
     logger.warn({ headers: Object.keys(headers) }, '401: no auth header');
-    return reply.code(401).send({ error: 'Missing authentication' });
+    return reply.code(401).send({
+      error: 'Missing authentication',
+      message: 'Required header "x-api-key" or "authorization" not found. Include your API key in the request.',
+    });
   }
 
   const body = request.body as any;
   const model = body?.model || '';
 
   if (!model) {
-    // No model in body (e.g. count_tokens) - default to anthropic passthrough
+    logger.debug(
+      { path: request.url, hasBody: !!body },
+      'No model specified in request - using default routing'
+    );
+    // No model in body (e.g. count_tokens) - will use anthropic passthrough
   }
 
   const backend = getBackend(model, headers);

@@ -159,8 +159,16 @@ This proxy routes strategically based on task complexity:
    ```
 
 3. **Start the proxy:**
+
+   **Development Mode** (with hot reload):
    ```bash
    pnpm dev
+   ```
+
+   **Production Mode** (optimized build):
+   ```bash
+   pnpm build
+   pnpm start
    ```
 
 4. **Point Claude Code to proxy:**
@@ -323,15 +331,22 @@ Overages Avoided:
 
 ## Commands
 
+### Development
 | Command | Description |
 |---------|-------------|
-| `pnpm dev` | Start with hot reload (development) |
-| `pnpm build` | Build TypeScript to `dist/` |
-| `pnpm start` | Run production build |
-| `pnpm stats` | View CLI statistics |
+| `pnpm dev` | Start with hot reload (for development) |
 | `pnpm typecheck` | Type checking without build |
 | `pnpm test` | Run test suite |
 | `pnpm test:watch` | Run tests in watch mode |
+
+### Production
+| Command | Description |
+|---------|-------------|
+| `pnpm build` | Build TypeScript to `dist/` |
+| `pnpm start` | Run production build |
+| `pnpm stats` | View CLI statistics |
+
+**Future:** Once published to npm, you'll be able to run with `npx claude-proxy` without cloning.
 
 ## Customization
 
