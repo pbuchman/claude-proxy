@@ -25,11 +25,19 @@ function emptyTimeSeries(len: number) {
     requests: new Array(len).fill(0),
     input_tokens: new Array(len).fill(0),
     output_tokens: new Array(len).fill(0),
+    cache_creation_input_tokens: new Array(len).fill(0),
+    cache_read_input_tokens: new Array(len).fill(0),
   };
 }
 
 function emptyTotals() {
-  return { requests: 0, input_tokens: 0, output_tokens: 0 };
+  return {
+    requests: 0,
+    input_tokens: 0,
+    output_tokens: 0,
+    cache_creation_input_tokens: 0,
+    cache_read_input_tokens: 0,
+  };
 }
 
 export function registerUiRoutes(fastify: FastifyInstance) {
@@ -106,20 +114,28 @@ export function registerUiRoutes(fastify: FastifyInstance) {
       if (idx === -1) continue;
 
       byModel[model].requests[idx]++;
-      byModel[model].input_tokens[idx] += log.input_tokens;
-      byModel[model].output_tokens[idx] += log.output_tokens;
+      byModel[model].input_tokens[idx] += log.input_tokens || 0;
+      byModel[model].output_tokens[idx] += log.output_tokens || 0;
+      byModel[model].cache_creation_input_tokens[idx] += log.cache_creation_input_tokens || 0;
+      byModel[model].cache_read_input_tokens[idx] += log.cache_read_input_tokens || 0;
 
       byProvider[provider].requests[idx]++;
-      byProvider[provider].input_tokens[idx] += log.input_tokens;
-      byProvider[provider].output_tokens[idx] += log.output_tokens;
+      byProvider[provider].input_tokens[idx] += log.input_tokens || 0;
+      byProvider[provider].output_tokens[idx] += log.output_tokens || 0;
+      byProvider[provider].cache_creation_input_tokens[idx] += log.cache_creation_input_tokens || 0;
+      byProvider[provider].cache_read_input_tokens[idx] += log.cache_read_input_tokens || 0;
 
       totalsByModel[model].requests++;
-      totalsByModel[model].input_tokens += log.input_tokens;
-      totalsByModel[model].output_tokens += log.output_tokens;
+      totalsByModel[model].input_tokens += log.input_tokens || 0;
+      totalsByModel[model].output_tokens += log.output_tokens || 0;
+      totalsByModel[model].cache_creation_input_tokens += log.cache_creation_input_tokens || 0;
+      totalsByModel[model].cache_read_input_tokens += log.cache_read_input_tokens || 0;
 
       totalsByProvider[provider].requests++;
-      totalsByProvider[provider].input_tokens += log.input_tokens;
-      totalsByProvider[provider].output_tokens += log.output_tokens;
+      totalsByProvider[provider].input_tokens += log.input_tokens || 0;
+      totalsByProvider[provider].output_tokens += log.output_tokens || 0;
+      totalsByProvider[provider].cache_creation_input_tokens += log.cache_creation_input_tokens || 0;
+      totalsByProvider[provider].cache_read_input_tokens += log.cache_read_input_tokens || 0;
     }
 
     return {

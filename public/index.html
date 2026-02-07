@@ -100,6 +100,14 @@
       gap: 0.4rem;
       font-size: 0.8rem;
       color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+    .legend-item input[type="checkbox"] {
+      cursor: pointer;
+    }
+    .legend-item.disabled {
+      opacity: 0.4;
     }
     .legend-dot {
       width: 12px;
@@ -150,11 +158,23 @@
         </div>
       </div>
 
-      <!-- Row 3: Tokens over time -->
+      <!-- Row 3: Anthropic cache metrics -->
       <div class="row row-2">
         <div class="chart-card">
-          <h3>Input Tokens by Provider</h3>
-          <div class="chart-wrap"><canvas id="inputByProvider"></canvas></div>
+          <h3>Anthropic Cache Creation Tokens</h3>
+          <div class="chart-wrap"><canvas id="antCacheCreation"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>Anthropic Cache Read Tokens</h3>
+          <div class="chart-wrap"><canvas id="antCacheRead"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Row 4: Z.ai input and output tokens -->
+      <div class="row row-2">
+        <div class="chart-card">
+          <h3>Z.ai Input Tokens</h3>
+          <div class="chart-wrap"><canvas id="zaiInput"></canvas></div>
         </div>
         <div class="chart-card">
           <h3>Output Tokens by Provider</h3>
@@ -170,6 +190,15 @@
           <div class="legend" id="outModelLegend"></div>
         </div>
       </div>
+
+      <!-- Row 5: Input tokens by model -->
+      <div class="row row-1">
+        <div class="bar-wrap">
+          <h3>Input Tokens by Model <span style="font-size:0.75rem;color:#64748b;font-weight:400">(input = cache reads + cache creation)</span></h3>
+          <div class="breakdown-bar" id="inputModelBar"></div>
+          <div class="legend" id="inputModelLegend"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -179,7 +208,7 @@
     const PROVIDER_LABELS = { ant: 'Anthropic', zai: 'Z.ai' };
 
     const charts = {};
-    let currentPeriod = '24h';
+    let currentPeriod = localStorage.getItem('claude-proxy-period') || '24h';
 
     function fmt(n) {
       if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
@@ -229,26 +258,80 @@
       });
     }
 
+    const STORAGE_KEY = 'claude-proxy-filters';
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved ? JSON.parse(saved) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveState(state) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Failed to save filter state:', e);
+      }
+    }
+
+    const breakdownState = loadState();
+
     function renderBreakdown(barId, legendId, entries, colors) {
       const bar = document.getElementById(barId);
       const legend = document.getElementById(legendId);
-      const total = entries.reduce((s, e) => s + e.value, 0);
+
+      // Initialize or reinitialize if keys don't match
+      if (!breakdownState[barId]) {
+        breakdownState[barId] = {};
+        entries.forEach(e => breakdownState[barId][e.key] = true);
+      } else {
+        // Check if saved keys match current entries - if not, reinitialize
+        const savedKeys = Object.keys(breakdownState[barId]);
+        const currentKeys = entries.map(e => e.key);
+        const keysMatch = currentKeys.every(k => savedKeys.includes(k)) && savedKeys.every(k => currentKeys.includes(k));
+        if (!keysMatch) {
+          breakdownState[barId] = {};
+          entries.forEach(e => breakdownState[barId][e.key] = true);
+          saveState(breakdownState);
+        }
+      }
+
+      const visibleEntries = entries.filter(e => breakdownState[barId][e.key] && e.value > 0);
+      const total = visibleEntries.reduce((s, e) => s + e.value, 0);
 
       if (total === 0) {
         bar.innerHTML = '<div class="no-data">No data</div>';
-        legend.innerHTML = '';
-        return;
+      } else {
+        bar.innerHTML = visibleEntries.map(e => {
+          const pct = (e.value / total) * 100;
+          return `<div class="seg" style="width:${pct}%;background:${colors[e.key]}">${pct > 8 ? fmt(e.value) : ''}</div>`;
+        }).join('');
       }
 
-      bar.innerHTML = entries.filter(e => e.value > 0).map(e => {
-        const pct = (e.value / total) * 100;
-        return `<div class="seg" style="width:${pct}%;background:${colors[e.key]}">${pct > 8 ? fmt(e.value) : ''}</div>`;
+      legend.innerHTML = entries.filter(e => e.value > 0).map(e => {
+        const enabled = breakdownState[barId][e.key];
+        const pct = ((e.value / total) * 100).toFixed(1);
+        return `<label class="legend-item ${!enabled ? 'disabled' : ''}" data-key="${e.key}">
+          <input type="checkbox" ${enabled ? 'checked' : ''} data-bar="${barId}" data-key="${e.key}">
+          <span class="legend-dot" style="background:${colors[e.key]}"></span>
+          ${e.label}: ${fmt(e.value)} ${total > 0 ? `(${pct}%)` : ''}
+        </label>`;
       }).join('');
 
-      legend.innerHTML = entries.filter(e => e.value > 0).map(e => {
-        const pct = ((e.value / total) * 100).toFixed(1);
-        return `<div class="legend-item"><span class="legend-dot" style="background:${colors[e.key]}"></span>${e.label}: ${fmt(e.value)} (${pct}%)</div>`;
-      }).join('');
+      legend.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener('change', (evt) => {
+          const target = evt.target;
+          const barId = target.dataset.bar;
+          const key = target.dataset.key;
+          breakdownState[barId][key] = target.checked;
+          target.closest('.legend-item').classList.toggle('disabled', !target.checked);
+          saveState(breakdownState);
+          load();
+        });
+      });
     }
 
     function renderAll(data) {
@@ -273,13 +356,22 @@
         MODEL_COLORS
       );
 
-      // Row 3 left: Input Tokens by Provider
-      makeBarChart('inputByProvider', [
-        { label: 'Anthropic', data: byProvider.ant.input_tokens, backgroundColor: PROVIDER_COLORS.ant, stack: 's' },
-        { label: 'Z.ai', data: byProvider.zai.input_tokens, backgroundColor: PROVIDER_COLORS.zai, stack: 's' },
+      // Row 3 left: Anthropic Cache Creation Tokens
+      makeBarChart('antCacheCreation', [
+        { label: 'Cache Creation', data: byProvider.ant.cache_creation_input_tokens, backgroundColor: '#8b5cf6', stack: 's' },
       ], labels);
 
-      // Row 3 right: Output Tokens by Provider
+      // Row 3 right: Anthropic Cache Read Tokens
+      makeBarChart('antCacheRead', [
+        { label: 'Cache Reads', data: byProvider.ant.cache_read_input_tokens, backgroundColor: '#06b6d4', stack: 's' },
+      ], labels);
+
+      // Row 4 left: Z.ai Input Tokens
+      makeBarChart('zaiInput', [
+        { label: 'Input Tokens', data: byProvider.zai.input_tokens, backgroundColor: PROVIDER_COLORS.zai, stack: 's' },
+      ], labels);
+
+      // Row 4 right: Output Tokens by Provider
       makeBarChart('outputByProvider', [
         { label: 'Anthropic', data: byProvider.ant.output_tokens, backgroundColor: PROVIDER_COLORS.ant, stack: 's' },
         { label: 'Z.ai', data: byProvider.zai.output_tokens, backgroundColor: PROVIDER_COLORS.zai, stack: 's' },
@@ -288,6 +380,21 @@
       // Row 4: Output Tokens by Model (breakdown bar)
       renderBreakdown('outModelBar', 'outModelLegend',
         ['sonnet', 'opus', 'haiku'].map(m => ({ key: m, label: m, value: totals.byModel[m]?.output_tokens || 0 })),
+        MODEL_COLORS
+      );
+
+      // Row 5: Input Tokens by Model (total = cache reads + cache creation)
+      renderBreakdown('inputModelBar', 'inputModelLegend',
+        ['sonnet', 'opus', 'haiku'].map(m => {
+          const model = totals.byModel[m] || {};
+          const cacheRead = model.cache_read_input_tokens || 0;
+          const cacheCreate = model.cache_creation_input_tokens || 0;
+          return {
+            key: m,
+            label: m,
+            value: cacheRead + cacheCreate
+          };
+        }),
         MODEL_COLORS
       );
     }
@@ -307,8 +414,18 @@
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
         btn.classList.add('active');
         currentPeriod = btn.dataset.period;
+        localStorage.setItem('claude-proxy-period', currentPeriod);
         load();
       });
+    });
+
+    // Initialize active tab based on saved period
+    document.querySelectorAll('.tab').forEach(btn => {
+      if (btn.dataset.period === currentPeriod) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
     });
 
     load();
