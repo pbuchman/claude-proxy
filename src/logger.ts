@@ -15,6 +15,7 @@ export interface RequestLog {
   status: 'success' | 'error';
   error?: string;
   prompt?: string;
+  api_key?: string;
 }
 
 const consoleLogger = pino({
@@ -56,11 +57,20 @@ function ensureLogDirectory(): void {
 export function logRequest(data: RequestLog): void {
   ensureLogDirectory();
 
-  const logFilePath = join(config.logDir, 'requests.jsonl');
-  const logLine = JSON.stringify(data) + '\n';
+  const fileRecord: Record<string, any> = {
+    ts: data.ts,
+    model: data.model,
+    backend: data.backend,
+    input_tokens: data.input_tokens,
+    output_tokens: data.output_tokens,
+    cache_creation_input_tokens: data.cache_creation_input_tokens || 0,
+    cache_read_input_tokens: data.cache_read_input_tokens || 0,
+    status: data.status,
+  };
 
+  const logFilePath = join(config.logDir, 'requests.jsonl');
   try {
-    appendFileSync(logFilePath, logLine, 'utf8');
+    appendFileSync(logFilePath, JSON.stringify(fileRecord) + '\n', 'utf8');
   } catch (error) {
     consoleLogger.error({ error }, 'Failed to write to JSONL log file');
   }
@@ -70,12 +80,14 @@ export function logRequest(data: RequestLog): void {
   const latency = `${data.latency_ms}ms`.padStart(7);
   const prompt = data.prompt ? `  "${data.prompt}"` : '';
 
+  const key = data.api_key ? ` key:${data.api_key.substring(0, 5)}…${data.api_key.slice(-5)}` : '';
+
   if (data.status === 'success') {
     const cache = data.cache_read_input_tokens > 0 ? `,${fmtTokens(data.cache_read_input_tokens)}` : '';
     const tokens = `${fmtTokens(data.input_tokens)}→${fmtTokens(data.output_tokens)}${cache}`.padEnd(11);
-    consoleLogger.info(`[${model}|${backend}] ${tokens} ${latency}${prompt}`);
+    consoleLogger.info(`[${model}|${backend}]${key} ${tokens} ${latency}${prompt}`);
   } else {
-    consoleLogger.error(`[${model}|${backend}] ${'ERROR'.padEnd(11)} ${latency}  ${data.error}${prompt}`);
+    consoleLogger.error(`[${model}|${backend}]${key} ${'ERROR'.padEnd(11)} ${latency}  ${data.error}${prompt}`);
   }
 }
 

@@ -25,6 +25,21 @@ interface ProxyOptions {
 
 const TIMEOUT_MS = 900_000;
 
+function stripThinkingBlocks(body: any): any {
+  if (!body?.messages?.length) return body;
+
+  const messages = body.messages.map((msg: any) => {
+    if (msg.role !== 'assistant' || !Array.isArray(msg.content)) return msg;
+
+    const filtered = msg.content.filter((block: any) => block.type !== 'thinking');
+    if (filtered.length === msg.content.length) return msg;
+
+    return { ...msg, content: filtered };
+  });
+
+  return { ...body, messages };
+}
+
 const FORWARDED_HEADERS = [
   'anthropic-version',
   'anthropic-beta',
@@ -60,15 +75,20 @@ export async function proxyRequest(
   try {
     const upstreamUrl = `${backend.url}${path}`;
 
+    const cleaned = stripThinkingBlocks(body);
+    const upstreamBody = cleaned && backend.targetModel
+      ? { ...cleaned, model: backend.targetModel }
+      : cleaned;
+
     logger.debug(
-      { backend: backend.name, url: upstreamUrl, model: body?.model },
+      { backend: backend.name, url: upstreamUrl, model: upstreamBody?.model },
       'Proxying request'
     );
 
     const upstreamResponse = await fetch(upstreamUrl, {
       method: 'POST',
       headers: upstreamHeaders,
-      body: body ? JSON.stringify(body) : undefined,
+      body: upstreamBody ? JSON.stringify(upstreamBody) : undefined,
       signal: controller.signal,
       dispatcher,
     } as any);
@@ -118,6 +138,19 @@ export async function proxyRequest(
         if (!STRIPPED_RESPONSE_HEADERS.has(key)) reply.header(key, value);
       }
       reply.send(responseBody);
+
+      try {
+        const parsed = JSON.parse(responseBody);
+        if (parsed.usage) {
+          usage.input_tokens = parsed.usage.input_tokens || 0;
+          usage.output_tokens = parsed.usage.output_tokens || 0;
+          usage.cache_creation_input_tokens = parsed.usage.cache_creation_input_tokens || 0;
+          usage.cache_read_input_tokens = parsed.usage.cache_read_input_tokens || 0;
+        }
+      } catch {
+        // non-JSON response, skip usage extraction
+      }
+
       return usage;
     }
 
@@ -159,12 +192,16 @@ export async function proxyRequest(
 
               const data = JSON.parse(dataStr);
 
-              if (data.type === 'message_start') {
-                usage.input_tokens = data.message?.usage?.input_tokens || 0;
-                usage.cache_creation_input_tokens = data.message?.usage?.cache_creation_input_tokens || 0;
-                usage.cache_read_input_tokens = data.message?.usage?.cache_read_input_tokens || 0;
-              } else if (data.type === 'message_delta') {
-                usage.output_tokens = data.usage?.output_tokens || 0;
+              // Anthropic: cache tokens in message_start.message.usage,
+              //            input/output tokens split across message_start + message_delta
+              // Z.ai:     all tokens in message_delta.usage (message_start has zeros)
+              // Merge both sources, latest non-zero wins.
+              for (const u of [data.message?.usage, data.usage]) {
+                if (!u) continue;
+                if (u.input_tokens) usage.input_tokens = u.input_tokens;
+                if (u.output_tokens) usage.output_tokens = u.output_tokens;
+                if (u.cache_creation_input_tokens) usage.cache_creation_input_tokens = u.cache_creation_input_tokens;
+                if (u.cache_read_input_tokens) usage.cache_read_input_tokens = u.cache_read_input_tokens;
               }
             } catch (parseError) {
               logger.debug({ line }, 'Failed to parse SSE data line');

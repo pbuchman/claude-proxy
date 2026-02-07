@@ -32,13 +32,14 @@ describe('router', () => {
       expect(result.authHeaders).toEqual({ 'x-api-key': 'original-key' });
     });
 
-    it('routes haiku models to anthropic backend', () => {
+    it('routes haiku models to Z.ai with GLM-4.5-Air target model', () => {
       const originalHeaders = { 'x-api-key': 'original-key' };
       const result = getBackend('claude-haiku-4-5', originalHeaders);
 
-      expect(result.name).toBe('anthropic');
-      expect(result.url).toBe('https://api.anthropic.com');
-      expect(result.authHeaders).toEqual({ 'x-api-key': 'original-key' });
+      expect(result.name).toBe('zai');
+      expect(result.url).toBe('https://api.z.ai/api/anthropic');
+      expect(result.authHeaders).toEqual({ 'x-api-key': 'test-zai-key' });
+      expect(result.targetModel).toBe('GLM-4.5-Air');
     });
 
     it('routes unknown models to anthropic backend', () => {

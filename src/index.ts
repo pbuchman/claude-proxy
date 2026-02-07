@@ -70,6 +70,7 @@ fastify.all('/v1/*', async (request, reply) => {
 
   const backend = getBackend(model, headers);
   const prompt = extractPromptSnippet(body);
+  const apiKey = backend.name === 'anthropic' ? (headers['x-api-key'] || '') : '';
 
   try {
     const usage = await proxyRequest(
@@ -96,6 +97,7 @@ fastify.all('/v1/*', async (request, reply) => {
         latency_ms: latency,
         status: 'success',
         prompt,
+        api_key: apiKey,
       });
     }
   } catch (error: any) {
@@ -114,6 +116,7 @@ fastify.all('/v1/*', async (request, reply) => {
         status: 'error',
         error: error.message || 'Unknown error',
         prompt,
+        api_key: apiKey,
       });
     }
   }

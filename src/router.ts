@@ -4,6 +4,7 @@ export interface Backend {
   name: 'anthropic' | 'zai';
   url: string;
   authHeaders: Record<string, string>;
+  targetModel?: string;
 }
 
 export function getBackend(model: string, originalHeaders: Record<string, string>): Backend {
@@ -17,7 +18,15 @@ export function getBackend(model: string, originalHeaders: Record<string, string
     };
   }
 
-  // Anthropic: pass through the original auth headers as-is
+  if (normalizedModel.includes('haiku')) {
+    return {
+      name: 'zai',
+      url: config.zaiBaseUrl,
+      authHeaders: { 'x-api-key': config.zaiApiKey },
+      targetModel: 'GLM-4.5-Air',
+    };
+  }
+
   const authHeaders: Record<string, string> = {};
   if (originalHeaders['x-api-key']) {
     authHeaders['x-api-key'] = originalHeaders['x-api-key'];
