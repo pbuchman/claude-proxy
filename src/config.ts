@@ -21,7 +21,7 @@ function validateUrl(url: string, name: string): void {
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       throw new Error(`${name} must use HTTP or HTTPS protocol`);
     }
-  } catch (error) {
+  } catch (_error) {
     throw new Error(`${name} is not a valid URL: ${url}`);
   }
 }

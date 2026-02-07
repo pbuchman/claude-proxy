@@ -232,7 +232,7 @@ To add a new backend provider:
 
 ## Questions?
 
-- **GitHub Issues:** https://github.com/piotrbuchman/claude-proxy/issues
-- **GitHub Discussions:** https://github.com/piotrbuchman/claude-proxy/discussions
+- **GitHub Issues:** https://github.com/pbuchman/claude-proxy/issues
+- **GitHub Discussions:** https://github.com/pbuchman/claude-proxy/discussions
 
 Thank you for contributing! 🚀

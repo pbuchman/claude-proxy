@@ -83,11 +83,15 @@ export function logRequest(data: RequestLog): void {
   const key = data.api_key ? ` key:${data.api_key.substring(0, 5)}…${data.api_key.slice(-5)}` : '';
 
   if (data.status === 'success') {
-    const cache = data.cache_read_input_tokens > 0 ? `,${fmtTokens(data.cache_read_input_tokens)}` : '';
-    const tokens = `${fmtTokens(data.input_tokens)}→${fmtTokens(data.output_tokens)}${cache}`.padEnd(11);
+    const cache =
+      data.cache_read_input_tokens > 0 ? `,${fmtTokens(data.cache_read_input_tokens)}` : '';
+    const tokens =
+      `${fmtTokens(data.input_tokens)}→${fmtTokens(data.output_tokens)}${cache}`.padEnd(11);
     consoleLogger.info(`[${model}|${backend}]${key} ${tokens} ${latency}${prompt}`);
   } else {
-    consoleLogger.error(`[${model}|${backend}]${key} ${'ERROR'.padEnd(11)} ${latency}  ${data.error}${prompt}`);
+    consoleLogger.error(
+      `[${model}|${backend}]${key} ${'ERROR'.padEnd(11)} ${latency}  ${data.error}${prompt}`
+    );
   }
 }
 

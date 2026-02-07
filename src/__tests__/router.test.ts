@@ -63,14 +63,14 @@ describe('router', () => {
 
     it('preserves authorization header for anthropic backend', () => {
       const originalHeaders = {
-        'authorization': 'Bearer token123',
-        'x-api-key': 'key123'
+        authorization: 'Bearer token123',
+        'x-api-key': 'key123',
       };
       const result = getBackend('claude-opus-4-6', originalHeaders);
 
       expect(result.authHeaders).toEqual({
-        'authorization': 'Bearer token123',
-        'x-api-key': 'key123'
+        authorization: 'Bearer token123',
+        'x-api-key': 'key123',
       });
     });
 
@@ -84,7 +84,7 @@ describe('router', () => {
     it('substitutes Z.ai key for sonnet models regardless of original headers', () => {
       const originalHeaders = {
         'x-api-key': 'original-anthropic-key',
-        'authorization': 'Bearer original-token'
+        authorization: 'Bearer original-token',
       };
       const result = getBackend('claude-sonnet-4-5', originalHeaders);
 

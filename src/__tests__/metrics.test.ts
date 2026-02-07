@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { getWeekStart, aggregateDaily, aggregateWeekly, getSummary } from '../metrics.js';
 import { existsSync, rmSync, mkdirSync } from 'fs';
-import { join } from 'path';
 
 vi.mock('../config.js', () => ({
   config: {

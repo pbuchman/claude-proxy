@@ -58,7 +58,20 @@ function formatDate(date: Date): string {
 }
 
 function formatDateLabel(date: Date): string {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   return `${months[date.getMonth()]} ${date.getDate()}`;
 }
 
@@ -96,15 +109,20 @@ export function readLogs(): RequestLog[] {
   }
 
   const content = readFileSync(logFilePath, 'utf8');
-  const lines = content.trim().split('\n').filter(line => line.length > 0);
+  const lines = content
+    .trim()
+    .split('\n')
+    .filter((line) => line.length > 0);
 
-  cachedLogs = lines.map(line => {
-    try {
-      return JSON.parse(line) as RequestLog;
-    } catch (error) {
-      return null;
-    }
-  }).filter((log): log is RequestLog => log !== null && log.status === 'success');
+  cachedLogs = lines
+    .map((line) => {
+      try {
+        return JSON.parse(line) as RequestLog;
+      } catch {
+        return null;
+      }
+    })
+    .filter((log): log is RequestLog => log !== null && log.status === 'success');
 
   cacheTime = now;
   return cachedLogs;
@@ -149,7 +167,7 @@ export function aggregateWeekly(logs: RequestLog[], weeks: number = 8): WeeklySt
 
   for (let i = weeks - 1; i >= 0; i--) {
     const weekStart = new Date(currentWeekStart);
-    weekStart.setDate(weekStart.getDate() - (i * 7));
+    weekStart.setDate(weekStart.getDate() - i * 7);
     const weekEnd = new Date(weekStart);
     weekEnd.setDate(weekEnd.getDate() + 7);
 

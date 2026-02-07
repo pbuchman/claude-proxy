@@ -76,9 +76,8 @@ export async function proxyRequest(
     const upstreamUrl = `${backend.url}${path}`;
 
     const cleaned = stripThinkingBlocks(body);
-    const upstreamBody = cleaned && backend.targetModel
-      ? { ...cleaned, model: backend.targetModel }
-      : cleaned;
+    const upstreamBody =
+      cleaned && backend.targetModel ? { ...cleaned, model: backend.targetModel } : cleaned;
 
     logger.debug(
       { backend: backend.name, url: upstreamUrl, model: upstreamBody?.model },
@@ -105,7 +104,11 @@ export async function proxyRequest(
       reply.send(errorBody);
 
       let detail = '';
-      try { detail = JSON.parse(errorBody)?.error?.message || errorBody.slice(0, 200); } catch { detail = errorBody.slice(0, 200); }
+      try {
+        detail = JSON.parse(errorBody)?.error?.message || errorBody.slice(0, 200);
+      } catch {
+        detail = errorBody.slice(0, 200);
+      }
 
       logger.error(
         {
@@ -158,7 +161,7 @@ export async function proxyRequest(
     reply.raw.writeHead(200, {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache',
-      'connection': 'keep-alive',
+      connection: 'keep-alive',
     });
 
     let buffer = '';
@@ -200,10 +203,12 @@ export async function proxyRequest(
                 if (!u) continue;
                 if (u.input_tokens) usage.input_tokens = u.input_tokens;
                 if (u.output_tokens) usage.output_tokens = u.output_tokens;
-                if (u.cache_creation_input_tokens) usage.cache_creation_input_tokens = u.cache_creation_input_tokens;
-                if (u.cache_read_input_tokens) usage.cache_read_input_tokens = u.cache_read_input_tokens;
+                if (u.cache_creation_input_tokens)
+                  usage.cache_creation_input_tokens = u.cache_creation_input_tokens;
+                if (u.cache_read_input_tokens)
+                  usage.cache_read_input_tokens = u.cache_read_input_tokens;
               }
-            } catch (parseError) {
+            } catch {
               logger.debug({ line }, 'Failed to parse SSE data line');
             }
           }

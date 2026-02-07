@@ -21,7 +21,11 @@ function classifyModel(model: string): string {
 }
 
 function emptyTimeSeries(len: number) {
-  return { requests: new Array(len).fill(0), input_tokens: new Array(len).fill(0), output_tokens: new Array(len).fill(0) };
+  return {
+    requests: new Array(len).fill(0),
+    input_tokens: new Array(len).fill(0),
+    output_tokens: new Array(len).fill(0),
+  };
 }
 
 function emptyTotals() {
@@ -40,13 +44,17 @@ export function registerUiRoutes(fastify: FastifyInstance) {
     return reply.redirect('/ui/');
   });
 
-  fastify.get('/api/stats/timeseries', async (request, reply) => {
+  fastify.get('/api/stats/timeseries', async (request, _reply) => {
     const query = request.query as { period?: string };
     const period = query.period === 'week' ? 'week' : '24h';
     const logs = readLogs();
     const now = new Date();
 
-    interface Bucket { start: Date; end: Date; label: string }
+    interface Bucket {
+      start: Date;
+      end: Date;
+      label: string;
+    }
     const buckets: Bucket[] = [];
 
     if (period === '24h') {
@@ -94,7 +102,7 @@ export function registerUiRoutes(fastify: FastifyInstance) {
       if (!MODELS.includes(model as any)) continue;
       const provider = log.backend === 'anthropic' ? 'ant' : 'zai';
 
-      const idx = buckets.findIndex(b => logDate >= b.start && logDate < b.end);
+      const idx = buckets.findIndex((b) => logDate >= b.start && logDate < b.end);
       if (idx === -1) continue;
 
       byModel[model].requests[idx]++;
@@ -115,11 +123,10 @@ export function registerUiRoutes(fastify: FastifyInstance) {
     }
 
     return {
-      labels: buckets.map(b => b.label),
+      labels: buckets.map((b) => b.label),
       byModel,
       byProvider,
       totals: { byModel: totalsByModel, byProvider: totalsByProvider },
     };
   });
-
 }

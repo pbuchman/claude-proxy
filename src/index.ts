@@ -53,7 +53,8 @@ fastify.all('/v1/*', async (request, reply) => {
     logger.warn({ headers: Object.keys(headers) }, '401: no auth header');
     return reply.code(401).send({
       error: 'Missing authentication',
-      message: 'Required header "x-api-key" or "authorization" not found. Include your API key in the request.',
+      message:
+        'Required header "x-api-key" or "authorization" not found. Include your API key in the request.',
     });
   }
 
@@ -70,7 +71,7 @@ fastify.all('/v1/*', async (request, reply) => {
 
   const backend = getBackend(model, headers);
   const prompt = extractPromptSnippet(body);
-  const apiKey = backend.name === 'anthropic' ? (headers['x-api-key'] || '') : '';
+  const apiKey = backend.name === 'anthropic' ? headers['x-api-key'] || '' : '';
 
   try {
     const usage = await proxyRequest(
@@ -122,7 +123,7 @@ fastify.all('/v1/*', async (request, reply) => {
   }
 });
 
-fastify.get('/health', async (request, reply) => {
+fastify.get('/health', async (_request, _reply) => {
   return {
     status: 'ok',
     timestamp: new Date().toISOString(),
@@ -142,10 +143,7 @@ async function start() {
 
     const maskedKey = config.zaiApiKey.substring(0, 5) + '***';
 
-    logger.info(
-      { host: config.host, port: config.port },
-      'Claude API Proxy server started'
-    );
+    logger.info({ host: config.host, port: config.port }, 'Claude API Proxy server started');
     logger.info(`Health check: http://${config.host}:${config.port}/health`);
     logger.info(`Dashboard: http://${config.host}:${config.port}/ui`);
     logger.info(`ZAI API key: ${maskedKey} (loaded)`);
@@ -169,7 +167,7 @@ function shutdown(signal: string) {
 
   fastify.close().then(
     () => process.exit(0),
-    () => process.exit(1),
+    () => process.exit(1)
   );
 }
 
