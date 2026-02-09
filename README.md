@@ -35,6 +35,8 @@ Claude Code ──→ localhost:3001 ──→ claude-proxy
 
 **Result:** Continuous productivity without expensive overages. Opus stays on Claude for reasoning. Everything else routes to Z.ai.
 
+![claude-proxy](./docs/claude-proxy-ui.png)
+
 ## Why This Matters
 
 **Without proxy:**
